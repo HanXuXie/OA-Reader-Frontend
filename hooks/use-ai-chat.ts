@@ -1,53 +1,65 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { RelatedArticle } from '@/types/article';
-import { chatSSE, clearAiMemory } from '@/services/ai';
-import { clearChatHistory, getChatHistory, setChatHistory } from '@/storage/chat-storage';
+import { askAi, clearAiMemory, streamAiChat } from '@/services/ai';
+import { getChatHistory, setChatHistory } from '@/storage/chat-storage';
 import type { ChatMessage } from '@/types/chat';
 import { extractKeywords } from '@/utils/text';
 
-export function useAiChat(token?: string | null) {
+const DEFAULT_ERROR_MESSAGE = '抱歉，当前服务不可用，请稍后再试。';
+const MISSING_TOKEN_MESSAGE = '登录已过期，请重新登录。';
+
+export function useAiChat(token?: string | null, displayName?: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isThinking, setIsThinking] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
-  const [conversationId, setConversationId] = useState<string>();
-  const abortRef = useRef(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
     getChatHistory().then((history) => {
-      if (!mounted) return;
-      if (history && history.length > 0) setMessages(history);
+      if (!mounted) {
+        return;
+      }
+      if (history?.messages?.length) {
+        setMessages(history.messages);
+      }
+      setConversationId(history?.conversationId ?? null);
       setIsHydrated(true);
     });
     return () => {
       mounted = false;
-      abortRef.current = true;
     };
   }, []);
 
   useEffect(() => {
-    if (!isHydrated) return;
-    void setChatHistory(messages);
-  }, [isHydrated, messages]);
+    if (!isHydrated) {
+      return;
+    }
+    void setChatHistory(messages, conversationId);
+  }, [conversationId, isHydrated, messages]);
 
   const setMessageText = useCallback((id: string, text: string) => {
     setMessages((prev) => prev.map((item) => (item.id === id ? { ...item, text } : item)));
+  }, []);
+
+  const appendMessageText = useCallback((id: string, text: string) => {
+    setMessages((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, text: `${item.text}${text}` } : item))
+    );
   }, []);
 
   const updateRelated = useCallback((id: string, related: RelatedArticle[]) => {
     setMessages((prev) => prev.map((item) => (item.id === id ? { ...item, related } : item)));
   }, []);
 
-  const setStreaming = useCallback((id: string, isStreaming: boolean) => {
-    setMessages((prev) => prev.map((item) => (item.id === id ? { ...item, isStreaming } : item)));
-  }, []);
-
   const sendChat = useCallback(
     async (question: string) => {
-      if (!question.trim() || isThinking) return;
-      const highlights = extractKeywords(question);
+      if (!question.trim() || isThinking) {
+        return;
+      }
 
+      const highlights = extractKeywords(question);
       const userMessage: ChatMessage = {
         id: `u-${Date.now()}`,
         isUser: true,
@@ -58,92 +70,87 @@ export function useAiChat(token?: string | null) {
         id: aiMessageId,
         isUser: false,
         text: '',
-        isStreaming: true,
         highlights,
       };
+
       setMessages((prev) => [...prev, userMessage, aiMessage]);
       setIsThinking(true);
-      abortRef.current = false;
 
-      let fullText = '';
-      let relatedArticles: RelatedArticle[] = [];
+      try {
+        if (!token) {
+          throw new Error('missing token');
+        }
 
-      await chatSSE(
-        question,
-        token || '',
-        (event) => {
-          if (abortRef.current) return;
-
-          if (event.type === 'start') {
-            const convId = (event as { conversation_id?: string }).conversation_id;
-            if (convId) setConversationId(convId);
-          } else if (event.type === 'delta') {
-            const content = (event as { content?: string }).content || '';
-            fullText += content;
-            setMessageText(aiMessageId, fullText);
-          } else if (event.type === 'tool_result') {
-            const tool = (event as { tool?: string }).tool;
-            if (tool === 'search_articles') {
-              try {
-                const result = JSON.parse((event as { result?: string }).result || '[]');
-                if (Array.isArray(result)) {
-                  relatedArticles = result
-                    .slice(0, 5)
-                    .map((doc: Record<string, unknown>) => ({
-                      id: doc.id as number,
-                      title: (doc.title as string) || '',
-                      unit: doc.unit as string | undefined,
-                      published_on: doc.published_on as string | undefined,
-                      summary_snippet: doc.summary_snippet as string | undefined,
-                    }));
-                }
-              } catch {
-                // ignore parse errors
+        let receivedDelta = false;
+        try {
+          await streamAiChat({
+            question,
+            token,
+            displayName,
+            conversationId,
+            onStart: ({ conversationId: nextConversationId }) => {
+              if (nextConversationId) {
+                setConversationId(nextConversationId);
               }
-            }
-          } else if (event.type === 'done') {
-            setStreaming(aiMessageId, false);
-            if (relatedArticles.length > 0) {
-              updateRelated(aiMessageId, relatedArticles);
-            }
-            setIsThinking(false);
-          } else if (event.type === 'error') {
-            const msg = (event as { message?: string }).message;
-            if (!fullText) {
-              setMessageText(aiMessageId, msg || '抱歉，当前服务不可用，请稍后再试。');
-            }
-            setStreaming(aiMessageId, false);
-            setIsThinking(false);
+            },
+            onDelta: (delta) => {
+              receivedDelta = true;
+              appendMessageText(aiMessageId, delta);
+            },
+            onRelated: (related) => {
+              updateRelated(aiMessageId, related);
+            },
+          });
+        } catch (streamError) {
+          if (receivedDelta) {
+            throw streamError;
           }
-        },
-        conversationId,
-        (error) => {
-          if (abortRef.current) return;
-          const errorMsg =
-            error.message === 'missing token'
-              ? '登录已过期，请重新登录。'
-              : error.message;
-          setMessageText(aiMessageId, errorMsg);
-          setStreaming(aiMessageId, false);
-          setIsThinking(false);
-        },
-      );
+
+          const fallback = await askAi(question, token, displayName);
+          const answer = fallback.answer || DEFAULT_ERROR_MESSAGE;
+          setMessageText(aiMessageId, answer);
+          if (fallback.related_articles?.length) {
+            updateRelated(aiMessageId, fallback.related_articles);
+          }
+          if (fallback.conversation_id) {
+            setConversationId(fallback.conversation_id);
+          }
+          return;
+        }
+
+        if (!receivedDelta) {
+          setMessageText(aiMessageId, DEFAULT_ERROR_MESSAGE);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message === 'missing token') {
+          setMessageText(aiMessageId, MISSING_TOKEN_MESSAGE);
+          return;
+        }
+        const errorMsg = err instanceof Error ? err.message : DEFAULT_ERROR_MESSAGE;
+        setMessageText(aiMessageId, errorMsg);
+      } finally {
+        setIsThinking(false);
+      }
     },
-    [conversationId, isThinking, setMessageText, setStreaming, token, updateRelated],
+    [appendMessageText, conversationId, displayName, isThinking, setMessageText, token, updateRelated]
   );
 
   const clearChat = useCallback(async () => {
     setMessages([]);
     setIsThinking(false);
-    setConversationId(undefined);
+
+    let nextConversationId: string | null = null;
     if (token) {
       try {
-        await clearAiMemory(token);
+        const result = await clearAiMemory(token);
+        nextConversationId = result.conversation_id ?? null;
       } catch {
-        // ignore server-side cleanup failure
+        // Keep local reset even if server-side cleanup fails.
       }
     }
-    await clearChatHistory();
+
+    setConversationId(nextConversationId);
+    await setChatHistory([], nextConversationId);
   }, [token]);
 
   return {
