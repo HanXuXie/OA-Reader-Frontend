@@ -2,7 +2,7 @@ import EventSource from 'react-native-sse';
 
 import type { RelatedArticle } from '@/types/article';
 import { StreamAbortedError } from '@/services/ai-errors';
-import { getApiBaseUrl } from '@/services/api';
+import { buildAuthHeaders, getApiBaseUrl } from '@/services/api';
 import {
   dedupeRelatedArticles,
   extractRelatedArticlesFromToolResult,
@@ -243,6 +243,23 @@ export async function streamAiChat({
       fail(new Error('抱歉，当前服务不可用，请稍后再试。'));
     });
   });
+}
+
+export async function createSession(token: string): Promise<string> {
+  const resp = await fetch(`${getApiBaseUrl()}/ai/chat/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(token) },
+  });
+  if (!resp.ok) {
+    let errorMsg = '创建会话失败';
+    try {
+      const data = await resp.json();
+      if (typeof data?.error === 'string') errorMsg = data.error;
+    } catch { /* ignore parse failure */ }
+    throw new Error(errorMsg);
+  }
+  const data = await resp.json();
+  return data.conversation_id as string;
 }
 
 export async function clearAiMemory(token: string) {

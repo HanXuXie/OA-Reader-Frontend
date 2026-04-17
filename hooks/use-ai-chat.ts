@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { RelatedArticle } from '@/types/article';
 import { resolveStreamFailure } from '@/hooks/use-ai-chat-logic';
-import { askAi, clearAiMemory, streamAiChat } from '@/services/ai';
+import { askAi, createSession, streamAiChat } from '@/services/ai';
 import { isAiRequestAbortedError } from '@/services/ai-errors';
 import { getChatHistory, setChatHistory } from '@/storage/chat-storage';
 import type { ChatMessage } from '@/types/chat';
@@ -188,8 +188,7 @@ export function useAiChat(token?: string | null, displayName?: string) {
     let nextConversationId: string | null = null;
     if (token) {
       try {
-        const result = await clearAiMemory(token);
-        nextConversationId = result.conversation_id ?? null;
+        nextConversationId = await createSession(token);
       } catch {
         // Keep local reset even if server-side cleanup fails.
       }
