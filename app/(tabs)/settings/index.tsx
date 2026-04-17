@@ -19,6 +19,8 @@ import {
   BellRinging,
   CaretRight,
   Code,
+  Eye,
+  HeartStraight,
   HouseSimple,
   MoonStars,
   Package,
@@ -35,6 +37,7 @@ import type { Palette } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
+import { useArticleActivity } from '@/hooks/use-article-activity';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { setAuthToken } from '@/hooks/use-auth-token';
 import { clearAllArticleCache } from '@/storage/article-storage';
@@ -49,6 +52,7 @@ import { getDisplayName, getProfileAvatarUri, getProfileInitial } from '@/utils/
 export default function SettingsScreen() {
   const router = useRouter();
   const { profile, syncError, syncProfileFromRemote } = useUserProfile();
+  const { favoriteCount, historyCount } = useArticleActivity();
   const { width: windowWidth } = useWindowDimensions();
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
@@ -241,6 +245,40 @@ export default function SettingsScreen() {
               <Text style={styles.editProfileButtonText}>编辑资料</Text>
             </Pressable>
           </View>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardSectionTitle}>我的 OA</Text>
+          <Pressable
+            onPress={() => router.push('/(tabs)/settings/favorites')}
+            style={({ pressed }) => [styles.cardRow, pressed && styles.cardRowPressed]}
+          >
+            <View style={styles.cardRowLeft}>
+              <View style={styles.cardIcon}>
+                <HeartStraight size={16} color={palette.stone600} weight="fill" />
+              </View>
+              <Text style={styles.cardRowText}>OA帖子收藏</Text>
+            </View>
+            <View style={styles.cardRowMeta}>
+              <Text style={styles.cardCountBadge}>{favoriteCount}</Text>
+              <CaretRight size={16} color={palette.stone300} weight="bold" />
+            </View>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/(tabs)/settings/history')}
+            style={({ pressed }) => [styles.cardRow, pressed && styles.cardRowPressed]}
+          >
+            <View style={styles.cardRowLeft}>
+              <View style={styles.cardIcon}>
+                <Eye size={16} color={palette.stone600} weight="fill" />
+              </View>
+              <Text style={styles.cardRowText}>OA观看记录</Text>
+            </View>
+            <View style={styles.cardRowMeta}>
+              <Text style={styles.cardCountBadge}>{historyCount}</Text>
+              <CaretRight size={16} color={palette.stone300} weight="bold" />
+            </View>
+          </Pressable>
         </View>
 
         <View style={styles.card}>
@@ -556,11 +594,21 @@ function createStyles(colors: Palette) {
       padding: 8,
       ...shadows.cardSoft,
     },
+    cardSectionTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.stone600,
+      marginBottom: 8,
+      marginLeft: 8,
+      marginTop: 2,
+    },
     cardRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       borderRadius: 24,
+      paddingHorizontal: 8,
+      paddingVertical: 8,
     },
     cardRowPressed: {
       borderRadius: 24,
@@ -573,6 +621,11 @@ function createStyles(colors: Palette) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
+    },
+    cardRowMeta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
     },
     cardIcon: {
       width: 32,
@@ -591,6 +644,18 @@ function createStyles(colors: Palette) {
       fontSize: 14,
       fontWeight: Platform.OS === 'android' ? '500' : '600',
       color: colors.stone700,
+    },
+    cardCountBadge: {
+      minWidth: 24,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      overflow: 'hidden',
+      backgroundColor: colors.stone100,
+      textAlign: 'center',
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.stone500,
     },
     versionText: {
       fontSize: 12,

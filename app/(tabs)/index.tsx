@@ -32,6 +32,7 @@ import { TopBar } from '@/components/top-bar';
 import { getTabContentBottomPadding } from '@/constants/layout-metrics';
 import { colors } from '@/constants/palette';
 import { useArticles } from '@/hooks/use-articles';
+import { useArticleActivity } from '@/hooks/use-article-activity';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
@@ -64,6 +65,7 @@ export default function HomeScreen() {
   const currentDate = useMemo(() => formatDateLabel(), []);
 
   const token = useAuthToken();
+  const { favoriteIds, addHistory, toggleFavorite } = useArticleActivity();
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState<string | null>(null);
   const [recentUnits, setRecentUnits] = useState<string[]>([]);
@@ -712,13 +714,20 @@ export default function HomeScreen() {
           article={item}
           index={index}
           isRead={isRead}
+          isFavorited={!!favoriteIds[item.id]}
           attachmentsCount={attachmentsCount}
           priority={priority}
-          onPress={openArticle}
+          onPress={(article) => {
+            void addHistory(article);
+            void openArticle(article);
+          }}
+          onToggleFavorite={(article) => {
+            void toggleFavorite(article);
+          }}
         />
       );
     },
-    [openArticle, readIds]
+    [addHistory, favoriteIds, openArticle, readIds, toggleFavorite]
   );
 
   // 保留刷新能力，首页不做无限加载（仅展示当日信息）

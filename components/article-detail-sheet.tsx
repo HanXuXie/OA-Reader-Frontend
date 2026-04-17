@@ -24,6 +24,7 @@ import {
   FileText,
   FileXls,
   FileZip,
+  Heart,
   Sparkle,
   X,
 } from 'phosphor-react-native';
@@ -31,6 +32,11 @@ import {
 import type { Palette } from '@/constants/palette';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
+import {
+  isArticleFavorited,
+  subscribeArticleActivity,
+  toggleFavoriteArticle,
+} from '@/storage/article-activity';
 import type { Article, ArticleAttachment, ArticleDetail } from '@/types/article';
 
 type ArticleDetailSheetProps = {
@@ -267,11 +273,13 @@ export function ArticleDetailSheet({
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette, colorScheme), [colorScheme, palette]);
+  const [isFavorited, setIsFavorited] = useState(false);
   const attachments = useMemo(
     () => parseAttachments(detail?.attachments ?? article?.attachments ?? null),
     [article?.attachments, detail?.attachments]
   );
   const hasAttachments = attachments.length > 0;
+  const targetArticle = detail ?? article;
 
   const sheetAnim = useRef(new Animated.Value(screenHeight)).current;
   const [mounted, setMounted] = useState(visible);
@@ -295,6 +303,32 @@ export function ArticleDetailSheet({
     }
   }, [sheetAnim, visible]);
 
+  useEffect(() => {
+    if (!targetArticle?.id) {
+      setIsFavorited(false);
+      return;
+    }
+
+    let active = true;
+
+    const syncFavorite = async () => {
+      const next = await isArticleFavorited(targetArticle.id);
+      if (active) {
+        setIsFavorited(next);
+      }
+    };
+
+    void syncFavorite();
+    const unsubscribe = subscribeArticleActivity(() => {
+      void syncFavorite();
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [targetArticle?.id]);
+
   const displaySummary = detail?.summary || article?.summary || '暂无摘要';
   const displayContent = useMemo(() => {
     const normalized = normalizeParagraphs(detail?.content || '');
@@ -311,6 +345,12 @@ export function ArticleDetailSheet({
       // 忽略错误，避免打断阅读
     }
   }, []);
+  const handleToggleFavorite = useCallback(async () => {
+    if (!targetArticle) {
+      return;
+    }
+    await toggleFavoriteArticle(targetArticle);
+  }, [targetArticle]);
 
   if (!mounted) {
     return null;
@@ -353,6 +393,33 @@ export function ArticleDetailSheet({
             </View>
 
             <Text style={styles.detailTitle}>{article?.title || ''}</Text>
+
+            {targetArticle ? (
+              <View style={styles.detailActions}>
+                <Pressable
+                  onPress={() => void handleToggleFavorite()}
+                  style={({ pressed }) => [
+                    styles.favoriteButton,
+                    isFavorited && styles.favoriteButtonActive,
+                    pressed && styles.favoriteButtonPressed,
+                  ]}
+                >
+                  <Heart
+                    size={16}
+                    color={isFavorited ? palette.imperial600 : palette.stone500}
+                    weight={isFavorited ? 'fill' : 'bold'}
+                  />
+                  <Text
+                    style={[
+                      styles.favoriteButtonText,
+                      isFavorited && styles.favoriteButtonTextActive,
+                    ]}
+                  >
+                    {isFavorited ? '已收藏' : '收藏帖子'}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
 
             <LinearGradient
               colors={aiCardColors}
@@ -527,6 +594,37 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
       color: colors.stone900,
       lineHeight: 30,
       marginBottom: 18,
+    },
+    detailActions: {
+      flexDirection: 'row',
+      marginBottom: 18,
+    },
+    favoriteButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 999,
+      backgroundColor: colors.white,
+      borderWidth: 1,
+      borderColor: colors.stone100,
+    },
+    favoriteButtonActive: {
+      backgroundColor: colors.imperial50,
+      borderColor: colors.imperial100,
+    },
+    favoriteButtonPressed: {
+      transform: [{ scale: 0.98 }],
+      opacity: 0.92,
+    },
+    favoriteButtonText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.stone600,
+    },
+    favoriteButtonTextActive: {
+      color: colors.imperial600,
     },
     aiCard: {
       borderRadius: 24,

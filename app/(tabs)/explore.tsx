@@ -28,6 +28,7 @@ import { TopBar } from '@/components/top-bar';
 import { getChatInputDockOffset } from '@/constants/layout-metrics';
 import { shadows } from '@/constants/shadows';
 import { useAiChat } from '@/hooks/use-ai-chat';
+import { useArticleActivity } from '@/hooks/use-article-activity';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDisplayName } from '@/hooks/use-display-name';
@@ -67,6 +68,7 @@ export default function AiAssistantScreen() {
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
 
   const token = useAuthToken();
+  const { addHistory } = useArticleActivity();
   const displayName = useDisplayName('用户');
   const mermaidScript = useMermaidScript();
   const { messages, isThinking, sendChat, clearChat } = useAiChat(token, displayName);
@@ -150,7 +152,9 @@ export default function AiAssistantScreen() {
 
   const openArticle = useCallback(
     async (article: RelatedArticle) => {
-      setActiveArticle(buildArticleFromRelated(article));
+      const nextArticle = buildArticleFromRelated(article);
+      void addHistory(nextArticle);
+      setActiveArticle(nextArticle);
       setSheetVisible(true);
       setActiveDetail(null);
       try {
@@ -161,7 +165,7 @@ export default function AiAssistantScreen() {
         setActiveDetail(null);
       }
     },
-    [token]
+    [addHistory, token]
   );
 
   const closeArticle = useCallback(() => {

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowUpRight, Paperclip } from 'phosphor-react-native';
+import { ArrowUpRight, Heart, Paperclip } from 'phosphor-react-native';
 
 import { shadows } from '@/constants/shadows';
 import type { Palette } from '@/constants/palette';
@@ -14,18 +14,22 @@ type ArticleCardProps = {
   article: Article;
   index: number;
   isRead: boolean;
+  isFavorited?: boolean;
   attachmentsCount: number;
   priority: 'high' | 'normal';
   onPress: (article: Article) => void;
+  onToggleFavorite?: (article: Article) => void;
 };
 
 export function ArticleCard({
   article,
   index,
   isRead,
+  isFavorited = false,
   attachmentsCount,
   priority,
   onPress,
+  onToggleFavorite,
 }: ArticleCardProps) {
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
@@ -87,8 +91,29 @@ export function ArticleCard({
               </View>
             )}
           </View>
-          <View style={styles.cardArrow}>
-            <ArrowUpRight size={16} color={palette.stone400} weight="bold" />
+          <View style={styles.cardActions}>
+            {onToggleFavorite ? (
+              <Pressable
+                onPress={(event) => {
+                  event.stopPropagation?.();
+                  onToggleFavorite(article);
+                }}
+                style={({ pressed }) => [
+                  styles.cardActionButton,
+                  isFavorited && styles.cardActionButtonActive,
+                  pressed && styles.cardActionButtonPressed,
+                ]}
+              >
+                <Heart
+                  size={16}
+                  color={isFavorited ? palette.imperial600 : palette.stone400}
+                  weight={isFavorited ? 'fill' : 'bold'}
+                />
+              </Pressable>
+            ) : null}
+            <View style={styles.cardArrow}>
+              <ArrowUpRight size={16} color={palette.stone400} weight="bold" />
+            </View>
           </View>
         </View>
       </LinearGradient>
@@ -228,6 +253,28 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
       borderColor: colors.stone100,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    cardActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    cardActionButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.white,
+      borderWidth: 1,
+      borderColor: colors.stone100,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cardActionButtonActive: {
+      backgroundColor: colors.imperial50,
+      borderColor: colors.imperial100,
+    },
+    cardActionButtonPressed: {
+      transform: [{ scale: 0.96 }],
     },
   });
 }
