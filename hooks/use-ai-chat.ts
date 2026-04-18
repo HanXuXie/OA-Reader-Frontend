@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { createBufferedTextApplier } from '@/hooks/chat-stream-buffer';
 import type { RelatedArticle } from '@/types/article';
 import { resolveStreamFailure } from '@/hooks/use-ai-chat-logic';
 import { askAi, createSession, streamAiChat } from '@/services/ai';
@@ -10,6 +11,8 @@ import { extractKeywords } from '@/utils/text';
 
 const DEFAULT_ERROR_MESSAGE = '抱歉，当前服务不可用，请稍后再试。';
 const MISSING_TOKEN_MESSAGE = '登录已过期，请重新登录。';
+
+const STREAM_RENDER_THROTTLE_MS = 48;
 
 export function useAiChat(token?: string | null, displayName?: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -82,6 +85,12 @@ export function useAiChat(token?: string | null, displayName?: string) {
         text: '',
         highlights,
       };
+      const deltaBuffer = createBufferedTextApplier({
+        delayMs: STREAM_RENDER_THROTTLE_MS,
+        onFlush: (delta) => {
+          appendMessageText(aiMessageId, delta);
+        },
+      });
 
       setMessages((prev) => [...prev, userMessage, aiMessage]);
       setIsThinking(true);
@@ -115,13 +124,14 @@ export function useAiChat(token?: string | null, displayName?: string) {
             onDelta: (delta) => {
               receivedDelta = true;
               partialText += delta;
-              appendMessageText(aiMessageId, delta);
+              deltaBuffer.push(delta);
             },
             onRelated: (related) => {
               updateRelated(aiMessageId, related);
             },
           });
         } catch (streamError) {
+          deltaBuffer.flush();
           const resolution = resolveStreamFailure({
             receivedDelta,
             partialText,
@@ -156,6 +166,7 @@ export function useAiChat(token?: string | null, displayName?: string) {
           return;
         }
 
+        deltaBuffer.flush();
         if (!receivedDelta) {
           setMessageText(aiMessageId, DEFAULT_ERROR_MESSAGE);
         }
@@ -170,6 +181,7 @@ export function useAiChat(token?: string | null, displayName?: string) {
         const errorMsg = err instanceof Error ? err.message : DEFAULT_ERROR_MESSAGE;
         setMessageText(aiMessageId, errorMsg);
       } finally {
+        deltaBuffer.cancel();
         if (streamAbortControllerRef.current === abortController) {
           streamAbortControllerRef.current = null;
         }

@@ -1,33 +1,80 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Sparkle } from 'phosphor-react-native';
 
 import { getAiMessageMeta } from '@/components/chat-message-meta';
+import { SourceList } from '@/components/source-list';
 import { ThinkingIndicator } from '@/components/thinking-indicator';
 import type { Palette } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
+import type { RelatedArticle } from '@/types/article';
 import type { ChatMessage } from '@/types/chat';
 
 type ChatMessageProps = {
   message: ChatMessage;
-  renderMarkdown: (content: string) => React.ReactNode;
+  renderMarkdown: (
+    content: string,
+    options?: {
+      preserveTables?: boolean;
+    }
+  ) => React.ReactNode;
+  preserveTables?: boolean;
   isThinking?: boolean;
-  footer?: React.ReactNode;
+  sourcesExpanded?: boolean;
+  onToggleSources?: (messageId: string) => void;
+  onOpenArticle?: (article: RelatedArticle) => void;
 };
 
-export function ChatMessageItem({
+function ChatMessageItemBase({
   message,
   renderMarkdown,
+  preserveTables = false,
   isThinking,
-  footer,
+  sourcesExpanded = false,
+  onToggleSources,
+  onOpenArticle,
 }: ChatMessageProps) {
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette, colorScheme), [colorScheme, palette]);
   const aiMeta = message.isUser ? null : getAiMessageMeta(!!isThinking, message.text);
+  const messageBody = useMemo(() => {
+    if (isThinking && !message.text.trim()) {
+      return <ThinkingIndicator />;
+    }
+    return renderMarkdown(message.text || ' ', { preserveTables });
+  }, [isThinking, message.text, preserveTables, renderMarkdown]);
+  const footer = useMemo(() => {
+    if (
+      message.isUser ||
+      !message.related?.length ||
+      !onToggleSources ||
+      !onOpenArticle
+    ) {
+      return null;
+    }
+    return (
+      <SourceList
+        related={message.related}
+        highlights={message.highlights || []}
+        expanded={sourcesExpanded}
+        onToggle={() => onToggleSources(message.id)}
+        onOpenArticle={onOpenArticle}
+        embedded
+      />
+    );
+  }, [
+    message.highlights,
+    message.id,
+    message.isUser,
+    message.related,
+    onOpenArticle,
+    onToggleSources,
+    sourcesExpanded,
+  ]);
 
   return (
     <View
@@ -90,11 +137,7 @@ export function ChatMessageItem({
           </View>
 
           <View style={styles.aiBody}>
-            {isThinking && !message.text.trim() ? (
-              <ThinkingIndicator />
-            ) : (
-              renderMarkdown(message.text || ' ')
-            )}
+            {messageBody}
           </View>
 
           {footer ? <View style={styles.aiFooter}>{footer}</View> : null}
@@ -103,6 +146,64 @@ export function ChatMessageItem({
     </View>
   );
 }
+
+function areStringArraysEqual(prev?: string[], next?: string[]) {
+  if (prev === next) {
+    return true;
+  }
+  if (!prev || !next || prev.length !== next.length) {
+    return false;
+  }
+  for (let i = 0; i < prev.length; i += 1) {
+    if (prev[i] !== next[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function areRelatedArticlesEqual(prev?: RelatedArticle[], next?: RelatedArticle[]) {
+  if (prev === next) {
+    return true;
+  }
+  if (!prev || !next || prev.length !== next.length) {
+    return false;
+  }
+  for (let i = 0; i < prev.length; i += 1) {
+    const prevItem = prev[i];
+    const nextItem = next[i];
+    if (
+      prevItem.id !== nextItem.id ||
+      prevItem.title !== nextItem.title ||
+      prevItem.unit !== nextItem.unit ||
+      prevItem.published_on !== nextItem.published_on ||
+      prevItem.summary_snippet !== nextItem.summary_snippet ||
+      prevItem.content_snippet !== nextItem.content_snippet ||
+      prevItem.similarity !== nextItem.similarity
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function areChatMessagePropsEqual(prev: ChatMessageProps, next: ChatMessageProps) {
+  return (
+    prev.message.id === next.message.id &&
+    prev.message.isUser === next.message.isUser &&
+    prev.message.text === next.message.text &&
+    prev.isThinking === next.isThinking &&
+    prev.preserveTables === next.preserveTables &&
+    prev.sourcesExpanded === next.sourcesExpanded &&
+    prev.renderMarkdown === next.renderMarkdown &&
+    prev.onToggleSources === next.onToggleSources &&
+    prev.onOpenArticle === next.onOpenArticle &&
+    areStringArraysEqual(prev.message.highlights, next.message.highlights) &&
+    areRelatedArticlesEqual(prev.message.related, next.message.related)
+  );
+}
+
+export const ChatMessageItem = memo(ChatMessageItemBase, areChatMessagePropsEqual);
 
 function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
   const aiBackground = colorScheme === 'dark' ? colors.white : 'rgba(255,255,255,0.96)';

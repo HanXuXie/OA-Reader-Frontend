@@ -23,7 +23,6 @@ import { ChatInput } from '@/components/chat-input';
 import { ChatMessageItem } from '@/components/chat-message';
 import { MarkdownTableCards } from '@/components/markdown-table-cards';
 import { MarkdownTableGrid } from '@/components/markdown-table-grid';
-import { SourceList } from '@/components/source-list';
 import { TopBar } from '@/components/top-bar';
 import { getChatInputDockOffset } from '@/constants/layout-metrics';
 import { shadows } from '@/constants/shadows';
@@ -141,6 +140,20 @@ export default function AiAssistantScreen() {
       }
     }
     return null;
+  }, [messages]);
+  const preserveTablesByMessageId = useMemo(() => {
+    const next: Record<string, boolean> = {};
+    let latestUserPrompt = '';
+    messages.forEach((message) => {
+      if (message.isUser) {
+        latestUserPrompt = message.text;
+        return;
+      }
+      next[message.id] =
+        latestUserPrompt.trim().length > 0 &&
+        prefersMarkdownTableRequest(latestUserPrompt);
+    });
+    return next;
   }, [messages]);
   const dockOffset = getChatInputDockOffset();
 
@@ -313,35 +326,19 @@ export default function AiAssistantScreen() {
               </Text>
             </View>
           ) : (
-            messages.map((msg, index) => {
-              const previousUserMessage = !msg.isUser
-                ? messages
-                    .slice(0, index)
-                    .reverse()
-                    .find((item) => item.isUser)
-                : null;
-              const preserveTables = !!previousUserMessage?.text && prefersMarkdownTableRequest(previousUserMessage.text);
+            messages.map((msg) => {
+              const preserveTables = !!preserveTablesByMessageId[msg.id];
 
               return (
                 <View key={msg.id} style={styles.messageBlock}>
                   <ChatMessageItem
                     message={msg}
-                    renderMarkdown={(content) =>
-                      renderMarkdownWithMermaid(content, { preserveTables })
-                    }
+                    renderMarkdown={renderMarkdownWithMermaid}
+                    preserveTables={preserveTables}
                     isThinking={!!lastAiMessageId && isThinking && msg.id === lastAiMessageId}
-                    footer={
-                      !msg.isUser && msg.related && msg.related.length > 0 ? (
-                        <SourceList
-                          related={msg.related}
-                          highlights={msg.highlights || []}
-                          expanded={!!expandedSources[msg.id]}
-                          onToggle={() => toggleSources(msg.id)}
-                          onOpenArticle={openArticle}
-                          embedded
-                        />
-                      ) : undefined
-                    }
+                    sourcesExpanded={!!expandedSources[msg.id]}
+                    onToggleSources={toggleSources}
+                    onOpenArticle={openArticle}
                   />
                 </View>
               );
@@ -358,9 +355,9 @@ export default function AiAssistantScreen() {
 
       <BottomDock
         activeTab="ai"
-        onHome={() => router.push('/(tabs)')}
+        onHome={() => router.navigate('/(tabs)')}
         onAi={() => undefined}
-        onSettings={() => router.push('/(tabs)/settings')}
+        onSettings={() => router.navigate('/(tabs)/settings')}
       />
 
       <ArticleDetailSheet
