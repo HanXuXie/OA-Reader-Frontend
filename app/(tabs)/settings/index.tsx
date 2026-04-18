@@ -37,7 +37,11 @@ import type { Palette } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
-import { resetArticleActivity, useArticleActivity } from '@/hooks/use-article-activity';
+import {
+  clearPersistedArticleActivity,
+  resetArticleActivity,
+  useArticleActivity,
+} from '@/hooks/use-article-activity';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { setAuthToken } from '@/hooks/use-auth-token';
 import { clearAllArticleCache } from '@/storage/article-storage';
@@ -169,6 +173,7 @@ export default function SettingsScreen() {
 
   const handleLogout = useCallback(async () => {
     await clearAuthStorage();
+    await clearPersistedArticleActivity();
     resetArticleActivity();
     await clearChatHistory();
     await clearAllArticleCache();
