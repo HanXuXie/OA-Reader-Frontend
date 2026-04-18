@@ -1,20 +1,20 @@
-
 import { useCallback, useMemo, useState } from 'react';
 
 import type { Article, ArticleDetail } from '@/types/article';
 import {
   fetchArticleDetail,
-  fetchTodayArticles,
   fetchArticlesPage,
+  fetchTodayArticles,
 } from '@/services/articles';
 import {
+  clearPaginationState,
   getCachedArticleDetail,
   getCachedArticlesByDate,
   getTodayDateString,
+  pruneArticleCache,
   setCachedArticleDetail,
   setCachedArticlesByDate,
   setPaginationState,
-  clearPaginationState,
 } from '@/storage/article-storage';
 
 type UseArticlesState = {
@@ -44,47 +44,24 @@ export function useArticles(token?: string | null) {
   const [nextBeforeId, setNextBeforeId] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(false);
 
-  const prefetchArticleDetails = useCallback(
-    async (list: Article[]) => {
-      for (const article of list) {
-        if (!article?.id) {
-          continue;
-        }
-        const cached = await getCachedArticleDetail(article.id);
-        if (cached) {
-          continue;
-        }
-        try {
-          const detail = await fetchArticleDetail(article.id, token);
-          await setCachedArticleDetail(detail);
-        } catch {
-          // 预缓存失败不影响主流程
-        }
-      }
-    },
-    [token]
-  );
-
   const loadArticles = useCallback(async () => {
     setIsLoading(true);
     try {
-      // 使用新的 /today 端点
+      await pruneArticleCache();
+
       const dateStr = getTodayDateString();
       const cached = await getCachedArticlesByDate(dateStr);
 
-      // 先显示缓存（如果有），快速响应
       if (cached) {
         setArticles(cached);
       }
 
-      // 无论是否有缓存，都请求服务器获取最新数据
       const response = await fetchTodayArticles(token);
       setArticles(response.articles);
       setNextBeforeDate(response.next_before_date);
       setNextBeforeId(response.next_before_id);
       setHasMore(response.has_more);
 
-      // 保存分页状态
       await setPaginationState({
         next_before_date: response.next_before_date,
         next_before_id: response.next_before_id,
@@ -92,13 +69,8 @@ export function useArticles(token?: string | null) {
         updated_at: Date.now(),
       });
 
-      // 缓存文章列表
       await setCachedArticlesByDate(dateStr, response.articles);
-
-      // 预缓存文章详情
-      void prefetchArticleDetails(response.articles);
     } catch {
-      // 如果请求失败且有缓存，保持缓存显示
       const cached = await getCachedArticlesByDate(getTodayDateString());
       if (cached) {
         setArticles(cached);
@@ -108,7 +80,7 @@ export function useArticles(token?: string | null) {
     } finally {
       setIsLoading(false);
     }
-  }, [prefetchArticleDetails, token]);
+  }, [token]);
 
   const loadMoreArticles = useCallback(async () => {
     if (isLoadingMore || !nextBeforeId || !nextBeforeDate || !hasMore) {
@@ -132,40 +104,35 @@ export function useArticles(token?: string | null) {
         return;
       }
 
-      // 追加新文章到现有列表
       setArticles((prev) => [...prev, ...response.articles]);
       setNextBeforeDate(response.next_before_date);
       setNextBeforeId(response.next_before_id);
       setHasMore(response.has_more);
 
-      // 更新分页状态
       await setPaginationState({
         next_before_date: response.next_before_date,
         next_before_id: response.next_before_id,
         has_more: response.has_more,
         updated_at: Date.now(),
       });
-
-      // 预缓存新加载的文章详情
-      void prefetchArticleDetails(response.articles);
     } catch {
-      // 加载更多失败不影响现有数据
+      // Keep existing list when loading older pages fails.
     } finally {
       setIsLoadingMore(false);
     }
-  }, [isLoadingMore, nextBeforeId, nextBeforeDate, hasMore, token, prefetchArticleDetails]);
+  }, [hasMore, isLoadingMore, nextBeforeDate, nextBeforeId, token]);
 
   const refreshArticles = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      // 强制从服务器获取，不使用缓存
+      await pruneArticleCache();
+
       const response = await fetchTodayArticles(token);
       setArticles(response.articles);
       setNextBeforeDate(response.next_before_date);
       setNextBeforeId(response.next_before_id);
       setHasMore(response.has_more);
 
-      // 清除旧的分页状态，使用新的
       await clearPaginationState();
       await setPaginationState({
         next_before_date: response.next_before_date,
@@ -175,13 +142,12 @@ export function useArticles(token?: string | null) {
       });
 
       await setCachedArticlesByDate(getTodayDateString(), response.articles);
-      void prefetchArticleDetails(response.articles);
     } catch {
-      // 刷新失败时不改变现有数据
+      // Keep existing list when refresh fails.
     } finally {
       setIsRefreshing(false);
     }
-  }, [prefetchArticleDetails, token]);
+  }, [token]);
 
   const openArticle = useCallback(
     async (article: Article) => {

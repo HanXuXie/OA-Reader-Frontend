@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   Animated,
   FlatList,
@@ -45,6 +46,13 @@ import {
 import { getItem, setItem } from '@/storage/universal-storage';
 import { formatDateLabel } from '@/utils/date';
 import { getAttachmentsCount, getPriority } from '@/utils/article';
+import {
+  buildArticlesFromDateCache,
+  countArticlesFromDateCache,
+  getArticleDateKey,
+  mergeArticlesIntoDateCache,
+  sortArticlesByDateDesc,
+} from '@/utils/article-filter-cache';
 
 import type { Article } from '@/types/article';
 
@@ -101,13 +109,11 @@ export default function HomeScreen() {
     articles,
     isLoading,
     isRefreshing,
-    isLoadingMore,
     activeArticle,
     activeDetail,
     sheetVisible,
     readIds,
     loadArticles,
-    loadMoreArticles,
     refreshArticles,
     openArticle,
     closeArticle,
@@ -402,7 +408,11 @@ export default function HomeScreen() {
     if (!todayKey) {
       return;
     }
-    filterDateCacheRef.current.set(todayKey, sortArticlesByDateDesc(articles));
+    const cacheMap = filterDateCacheRef.current;
+    mergeArticlesIntoDateCache(cacheMap, articles);
+    if (!cacheMap.has(todayKey)) {
+      cacheMap.set(todayKey, []);
+    }
     filterDateCompleteRef.current.add(todayKey);
     setFilterDateCacheVersion((prev) => prev + 1);
   }, [articles, isLoading]);
@@ -704,6 +714,16 @@ export default function HomeScreen() {
     loadArticlesWithFade();
   }, [loadArticlesWithFade]);
 
+  const handleToggleFavorite = useCallback(
+    async (article: Article) => {
+      const result = await toggleFavorite(article);
+      if (!result.ok) {
+        Alert.alert('收藏失败', result.error);
+      }
+    },
+    [toggleFavorite]
+  );
+
   const renderItem = useCallback(
     ({ item, index }: { item: Article; index: number }) => {
       const attachmentsCount = getAttachmentsCount(item.attachments);
@@ -722,26 +742,15 @@ export default function HomeScreen() {
             void openArticle(article);
           }}
           onToggleFavorite={(article) => {
-            void toggleFavorite(article);
+            void handleToggleFavorite(article);
           }}
         />
       );
     },
-    [addHistory, favoriteIds, openArticle, readIds, toggleFavorite]
+    [addHistory, favoriteIds, handleToggleFavorite, openArticle, readIds]
   );
 
   // 保留刷新能力，首页不做无限加载（仅展示当日信息）
-  const renderFooter = useCallback(() => {
-    if (!isLoadingMore) {
-      return null;
-    }
-    return (
-      <View style={styles.loadingFooter}>
-        <ActivityIndicator size="small" color={colors.gold500} />
-      </View>
-    );
-  }, [isLoadingMore]);
-
   const isFilterFetching = filterResultLoading && filterActive;
 
   return (
@@ -797,6 +806,11 @@ export default function HomeScreen() {
             showsVerticalScrollIndicator={false}
             onScroll={(event) => setIsScrolled(event.nativeEvent.contentOffset.y > 20)}
             scrollEventThrottle={16}
+            removeClippedSubviews={Platform.OS === 'android'}
+            initialNumToRender={6}
+            maxToRenderPerBatch={6}
+            updateCellsBatchingPeriod={50}
+            windowSize={5}
             refreshControl={
               <RefreshControl
                 refreshing={isRefreshing}
@@ -804,14 +818,7 @@ export default function HomeScreen() {
                 tintColor={colors.gold500}
               />
             }
-            onEndReached={!filterActive ? loadMoreArticles : undefined}
-            onEndReachedThreshold={0.5}
             ListEmptyComponent={<HomeEmptyState />}
-            ListFooterComponent={isLoadingMore ? (
-              <View style={styles.loadingFooter}>
-                <ActivityIndicator size="small" color={colors.gold500} />
-              </View>
-            ) : null}
           />
         )}
       </Animated.View>
@@ -819,8 +826,8 @@ export default function HomeScreen() {
       <BottomDock
         activeTab="home"
         onHome={() => undefined}
-        onAi={() => router.push('/(tabs)/explore')}
-        onSettings={() => router.push('/(tabs)/settings')}
+        onAi={() => router.navigate('/(tabs)/explore')}
+        onSettings={() => router.navigate('/(tabs)/settings')}
       />
 
       <ArticleDetailSheet
@@ -1167,24 +1174,6 @@ function normalizeUnit(unit?: string) {
   return trimmed ? trimmed : null;
 }
 
-function getArticleDateKey(article: Article) {
-  const raw = article.published_on || article.created_at;
-  if (!raw) {
-    return null;
-  }
-  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
-    return raw.slice(0, 10);
-  }
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 function formatDateOption(dateKey: string) {
   return dateKey.replace(/-/g, '/');
 }
@@ -1277,19 +1266,6 @@ function formatMonthLabel(monthKey: string) {
   return `${year}年${month}月`;
 }
 
-function getArticleSortTime(article: Article) {
-  const raw = article.created_at || article.published_on;
-  if (!raw) {
-    return 0;
-  }
-  const timestamp = Date.parse(raw);
-  return Number.isNaN(timestamp) ? 0 : timestamp;
-}
-
-function sortArticlesByDateDesc(list: Article[]) {
-  return list.slice().sort((a, b) => getArticleSortTime(b) - getArticleSortTime(a));
-}
-
 function buildDateRangeKeys(start: string, end: string) {
   if (!start || !end || start > end) {
     return [] as string[];
@@ -1333,35 +1309,6 @@ function getMissingDateSpans(
   return spans;
 }
 
-function buildArticlesFromDateCache(
-  rangeKeys: string[],
-  unit: string | null,
-  cache: Map<string, Article[]>
-) {
-  const list: Article[] = [];
-  const seen = new Set<number>();
-  rangeKeys.forEach((dateKey) => {
-    const bucket = cache.get(dateKey) ?? [];
-    bucket.forEach((article) => {
-      if (!article?.id) {
-        return;
-      }
-      if (unit) {
-        const normalized = normalizeUnit(article.unit);
-        if (normalized !== unit) {
-          return;
-        }
-      }
-      if (seen.has(article.id)) {
-        return;
-      }
-      seen.add(article.id);
-      list.push(article);
-    });
-  });
-  return sortArticlesByDateDesc(list);
-}
-
 function getOldestDateKey(spanBuckets: Map<string, Map<number, Article>>): string | null {
   let oldest: string | null = null;
   spanBuckets.forEach((_bucket, dateKey) => {
@@ -1370,35 +1317,6 @@ function getOldestDateKey(spanBuckets: Map<string, Map<number, Article>>): strin
     }
   });
   return oldest;
-}
-
-function countArticlesFromDateCache(
-  rangeKeys: string[],
-  unit: string | null,
-  cache: Map<string, Article[]>
-) {
-  const seen = new Set<number>();
-  let count = 0;
-  rangeKeys.forEach((dateKey) => {
-    const bucket = cache.get(dateKey) ?? [];
-    bucket.forEach((article) => {
-      if (!article?.id) {
-        return;
-      }
-      if (unit) {
-        const normalized = normalizeUnit(article.unit);
-        if (normalized !== unit) {
-          return;
-        }
-      }
-      if (seen.has(article.id)) {
-        return;
-      }
-      seen.add(article.id);
-      count += 1;
-    });
-  });
-  return count;
 }
 
 const UNIT_COLLAPSE_COUNT = 18;

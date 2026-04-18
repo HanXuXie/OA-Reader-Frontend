@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import type { Palette } from '@/constants/palette';
@@ -11,10 +11,24 @@ type AmbientBackgroundProps = {
   variant: AmbientVariant;
 };
 
+type AmbientStyles = {
+  ambientBg: ViewStyle;
+  ambientBgLogin: ViewStyle;
+  webViewportFill: ViewStyle;
+  orb: ViewStyle;
+  orbGold: ViewStyle;
+  orbRed: ViewStyle;
+  orbWarmHome: ViewStyle;
+  orbWarmExplore: ViewStyle;
+  orbGoldLogin: ViewStyle;
+  orbRedLogin: ViewStyle;
+  orbWarmLogin: ViewStyle;
+};
+
 export function AmbientBackground({ variant }: AmbientBackgroundProps) {
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette), [palette]);
-  const webViewportFill = Platform.OS === 'web' ? styles.webViewportFill : null;
+  const webViewportFill = Platform.OS === 'web' ? styles.webViewportFill : undefined;
 
   if (variant === 'home') {
     return (
@@ -52,86 +66,77 @@ export function AmbientBackground({ variant }: AmbientBackgroundProps) {
 }
 
 function createStyles(colors: Palette) {
-  return StyleSheet.create({
-  ambientBg: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.surface,
-  },
-  ambientBgLogin: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.surface,
-  },
-  webViewportFill: {
-    position: 'fixed',
-    top: 0,
-    left: '50%',
-    bottom: 0,
-    width: '100vw',
-    marginLeft: '-50vw',
-  },
-  orb: {
-    position: 'absolute',
-    borderRadius: 999,
-    opacity: 0.5,
-  },
-  orbGold: {
-    width: 320,
-    height: 320,
-    backgroundColor: colors.gold100,
-    top: -60,
-    left: -60,
-  },
-  orbRed: {
-    width: 300,
-    height: 300,
-    backgroundColor: colors.rose100,
-    bottom: -60,
-    right: -30,
-  },
-  orbWarmHome: {
-    width: 220,
-    height: 220,
-    backgroundColor: colors.warm100,
-    top: '48%',
-    left: '50%',
-    marginLeft: -110,
-    marginTop: -110,
-  },
-  orbWarmExplore: {
-    width: 220,
-    height: 220,
-    backgroundColor: colors.warm100,
-    top: '45%',
-    left: '50%',
-    marginLeft: -110,
-    marginTop: -110,
-  },
-  orbGoldLogin: {
-    width: 320,
-    height: 320,
-    backgroundColor: colors.gold100,
-    top: -60,
-    left: -60,
-  },
-  orbRedLogin: {
-    width: 320,
-    height: 320,
-    backgroundColor: colors.rose100,
-    bottom: -40,
-    right: -40,
-  },
-  orbWarmLogin: {
-    width: 220,
-    height: 220,
-    backgroundColor: colors.warm100,
-    top: '48%',
-    left: '50%',
-    marginLeft: -110,
-    marginTop: -110,
-  },
+  return StyleSheet.create<AmbientStyles>({
+    ambientBg: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: colors.surface,
+    },
+    ambientBgLogin: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: colors.surface,
+    },
+    webViewportFill: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    orb: {
+      position: 'absolute',
+      borderRadius: 999,
+      opacity: 0.5,
+    },
+    orbGold: {
+      width: 320,
+      height: 320,
+      backgroundColor: colors.gold100,
+      top: -60,
+      left: -60,
+    },
+    orbRed: {
+      width: 300,
+      height: 300,
+      backgroundColor: colors.rose100,
+      bottom: -60,
+      right: -30,
+    },
+    orbWarmHome: {
+      width: 220,
+      height: 220,
+      backgroundColor: colors.warm100,
+      top: '48%',
+      left: '50%',
+      marginLeft: -110,
+      marginTop: -110,
+    },
+    orbWarmExplore: {
+      width: 220,
+      height: 220,
+      backgroundColor: colors.warm100,
+      top: '45%',
+      left: '50%',
+      marginLeft: -110,
+      marginTop: -110,
+    },
+    orbGoldLogin: {
+      width: 320,
+      height: 320,
+      backgroundColor: colors.gold100,
+      top: -60,
+      left: -60,
+    },
+    orbRedLogin: {
+      width: 320,
+      height: 320,
+      backgroundColor: colors.rose100,
+      bottom: -40,
+      right: -40,
+    },
+    orbWarmLogin: {
+      width: 220,
+      height: 220,
+      backgroundColor: colors.warm100,
+      top: '48%',
+      left: '50%',
+      marginLeft: -110,
+      marginTop: -110,
+    },
   });
 }

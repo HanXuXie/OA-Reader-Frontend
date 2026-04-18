@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowUpRight, Heart, Paperclip } from 'phosphor-react-native';
@@ -21,7 +21,7 @@ type ArticleCardProps = {
   onToggleFavorite?: (article: Article) => void;
 };
 
-export function ArticleCard({
+function ArticleCardBase({
   article,
   index,
   isRead,
@@ -278,3 +278,16 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
     },
   });
 }
+
+function areArticleCardPropsEqual(prev: ArticleCardProps, next: ArticleCardProps) {
+  return (
+    prev.article === next.article &&
+    prev.index === next.index &&
+    prev.isRead === next.isRead &&
+    prev.isFavorited === next.isFavorited &&
+    prev.attachmentsCount === next.attachmentsCount &&
+    prev.priority === next.priority
+  );
+}
+
+export const ArticleCard = memo(ArticleCardBase, areArticleCardPropsEqual);
