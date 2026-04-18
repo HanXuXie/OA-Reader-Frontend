@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Dimensions,
   Linking,
@@ -30,14 +31,11 @@ import {
 } from 'phosphor-react-native';
 
 import type { Palette } from '@/constants/palette';
+import { useArticleActivity } from '@/hooks/use-article-activity';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
-import {
-  isArticleFavorited,
-  subscribeArticleActivity,
-  toggleFavoriteArticle,
-} from '@/storage/article-activity';
-import type { Article, ArticleAttachment, ArticleDetail } from '@/types/article';
+import type { Article, ArticleDetail } from '@/types/article';
+import { normalizeArticleAttachments } from '@/utils/article-attachments';
 
 type ArticleDetailSheetProps = {
   visible: boolean;
@@ -65,7 +63,10 @@ function stripAttachmentLines(text: string) {
   if (!text) {
     return '';
   }
-  const cleaned = text.replace(/^[\s\t]*附件[:：].*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  const cleaned = text
+    .replace(/^[\s\t]*(附件|闄勪欢)[:：].*$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   return cleaned;
 }
 
@@ -87,50 +88,18 @@ type AttachmentTone = {
   arrowColor: string;
 };
 
-function parseAttachments(
-  input: ArticleAttachment[] | string | null | undefined
-): AttachmentItem[] {
-  if (!input) {
-    return [];
-  }
-  let source: ArticleAttachment[] | null = null;
-  if (Array.isArray(input)) {
-    source = input;
-  } else if (typeof input === 'string') {
-    try {
-      const parsed = JSON.parse(input);
-      source = Array.isArray(parsed) ? parsed : null;
-    } catch {
-      source = null;
-    }
-  }
-  if (!source) {
-    return [];
-  }
-  return source
-    .map((item, index) => {
-      if (!item || typeof item !== 'object') {
-        return null;
-      }
-      const name =
-        item['名称'] ||
-        item['name'] ||
-        item['filename'] ||
-        item['title'] ||
-        item['文件名'] ||
-        '';
-      const url = item['链接'] || item['link'] || item['url'] || '';
-      const extMatch = (name || url).match(/\.([A-Za-z0-9]+)(?:[?#]|$)/);
-      const ext = extMatch ? extMatch[1].toLowerCase() : '';
-      const label = ext ? ext.toUpperCase() : 'FILE';
-      return {
-        name: name || url || `附件${index + 1}`,
-        url,
-        ext,
-        label,
-      };
-    })
-    .filter((item): item is AttachmentItem => !!item);
+function parseAttachments(input: Article['attachments'] | string | null | undefined): AttachmentItem[] {
+  return normalizeArticleAttachments(input).map((item, index) => {
+    const extMatch = (item.name || item.url).match(/\.([A-Za-z0-9]+)(?:[?#]|$)/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : '';
+    const label = ext ? ext.toUpperCase() : 'FILE';
+    return {
+      name: item.name || item.url || `附件${index + 1}`,
+      url: item.url,
+      ext,
+      label,
+    };
+  });
 }
 
 function resolveAttachmentTone(
@@ -273,7 +242,7 @@ export function ArticleDetailSheet({
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette, colorScheme), [colorScheme, palette]);
-  const [isFavorited, setIsFavorited] = useState(false);
+  const { favoriteIds, toggleFavorite } = useArticleActivity();
   const attachments = useMemo(
     () => parseAttachments(detail?.attachments ?? article?.attachments ?? null),
     [article?.attachments, detail?.attachments]
@@ -303,33 +272,9 @@ export function ArticleDetailSheet({
     }
   }, [sheetAnim, visible]);
 
-  useEffect(() => {
-    if (!targetArticle?.id) {
-      setIsFavorited(false);
-      return;
-    }
-
-    let active = true;
-
-    const syncFavorite = async () => {
-      const next = await isArticleFavorited(targetArticle.id);
-      if (active) {
-        setIsFavorited(next);
-      }
-    };
-
-    void syncFavorite();
-    const unsubscribe = subscribeArticleActivity(() => {
-      void syncFavorite();
-    });
-
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [targetArticle?.id]);
 
   const displaySummary = detail?.summary || article?.summary || '暂无摘要';
+  const isFavorited = targetArticle?.id ? !!favoriteIds[targetArticle.id] : false;
   const displayContent = useMemo(() => {
     const normalized = normalizeParagraphs(detail?.content || '');
     const cleaned = stripAttachmentLines(normalized);
@@ -337,20 +282,24 @@ export function ArticleDetailSheet({
   }, [detail?.content]);
   const handleOpenAttachment = useCallback(async (url: string) => {
     if (!url) {
+      Alert.alert('附件暂不可用', '当前附件缺少下载链接，请稍后重试。');
       return;
     }
     try {
       await Linking.openURL(url);
     } catch {
-      // 忽略错误，避免打断阅读
+      Alert.alert('打开附件失败', '当前附件暂时无法打开，请稍后重试。');
     }
   }, []);
   const handleToggleFavorite = useCallback(async () => {
     if (!targetArticle) {
       return;
     }
-    await toggleFavoriteArticle(targetArticle);
-  }, [targetArticle]);
+    const result = await toggleFavorite(targetArticle);
+    if (!result.ok) {
+      Alert.alert('收藏失败', result.error);
+    }
+  }, [targetArticle, toggleFavorite]);
 
   if (!mounted) {
     return null;

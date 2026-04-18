@@ -25,9 +25,9 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import { usePalette } from '@/hooks/use-palette';
 import { fetchArticleDetail } from '@/services/articles';
 import { getCachedArticleDetail, setCachedArticleDetail } from '@/storage/article-storage';
-import { formatDateLabel } from '@/utils/date';
-import { getAttachmentsCount, getPriority } from '@/utils/article';
 import type { Article, ArticleDetail } from '@/types/article';
+import { getAttachmentsCount, getPriority } from '@/utils/article';
+import { formatDateLabel } from '@/utils/date';
 
 type ArticleActivityScreenProps = {
   mode: 'favorites' | 'history';
@@ -51,7 +51,10 @@ export function ArticleActivityScreen({
     historyArticles,
     favoriteIds,
     historyIds,
+    isLoading,
     isLoaded,
+    error,
+    reload,
     toggleFavorite,
     addHistory,
     clearHistory,
@@ -62,6 +65,7 @@ export function ArticleActivityScreen({
   const [sheetVisible, setSheetVisible] = useState(false);
 
   const articles = mode === 'favorites' ? favoriteArticles : historyArticles;
+  const shouldShowErrorState = !!error && !isLoaded;
 
   const handleOpenArticle = useCallback(
     async (article: Article) => {
@@ -93,6 +97,16 @@ export function ArticleActivityScreen({
     setActiveDetail(null);
   }, []);
 
+  const handleToggleFavorite = useCallback(
+    async (article: Article) => {
+      const result = await toggleFavorite(article);
+      if (!result.ok) {
+        Alert.alert('收藏失败', result.error);
+      }
+    },
+    [toggleFavorite]
+  );
+
   const handleClearHistory = useCallback(() => {
     Alert.alert('清空观看记录', '确定清空全部 OA 观看记录吗？', [
       { text: '取消', style: 'cancel' },
@@ -100,7 +114,11 @@ export function ArticleActivityScreen({
         text: '清空',
         style: 'destructive',
         onPress: () => {
-          void clearHistory();
+          void clearHistory().then((result) => {
+            if (!result.ok) {
+              Alert.alert('清空失败', result.error);
+            }
+          });
         },
       },
     ]);
@@ -118,16 +136,16 @@ export function ArticleActivityScreen({
           isFavorited={!!favoriteIds[item.id]}
           attachmentsCount={attachmentsCount}
           priority={priority}
-          onPress={(article) => {
-            void handleOpenArticle(article);
+          onPress={(nextArticle) => {
+            void handleOpenArticle(nextArticle);
           }}
-          onToggleFavorite={(article) => {
-            void toggleFavorite(article);
+          onToggleFavorite={(nextArticle) => {
+            void handleToggleFavorite(nextArticle);
           }}
         />
       );
     },
-    [favoriteIds, handleOpenArticle, historyIds, toggleFavorite]
+    [favoriteIds, handleOpenArticle, handleToggleFavorite, historyIds]
   );
 
   return (
@@ -163,15 +181,29 @@ export function ArticleActivityScreen({
           <Text style={styles.backButtonText}>返回个人中心</Text>
         </Pressable>
 
-        {!isLoaded ? (
+        {!isLoaded && isLoading ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator color={palette.gold400} />
             <Text style={styles.loadingText}>正在加载 OA 帖子...</Text>
           </View>
+        ) : shouldShowErrorState ? (
+          <View style={styles.feedbackCard}>
+            <Text style={styles.feedbackTitle}>收藏与历史服务暂不可用</Text>
+            <Text style={styles.feedbackDescription}>{error}</Text>
+            <Pressable
+              onPress={() => void reload()}
+              style={({ pressed }) => [
+                styles.retryButton,
+                pressed && styles.retryButtonPressed,
+              ]}
+            >
+              <Text style={styles.retryButtonText}>重新加载</Text>
+            </Pressable>
+          </View>
         ) : articles.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>{emptyTitle}</Text>
-            <Text style={styles.emptyDescription}>{emptyDescription}</Text>
+          <View style={styles.feedbackCard}>
+            <Text style={styles.feedbackTitle}>{emptyTitle}</Text>
+            <Text style={styles.feedbackDescription}>{emptyDescription}</Text>
           </View>
         ) : (
           <FlatList
@@ -186,9 +218,9 @@ export function ArticleActivityScreen({
 
       <BottomDock
         activeTab="settings"
-        onHome={() => router.push('/(tabs)')}
-        onAi={() => router.push('/(tabs)/explore')}
-        onSettings={() => router.push('/(tabs)/settings')}
+        onHome={() => router.navigate('/(tabs)')}
+        onAi={() => router.navigate('/(tabs)/explore')}
+        onSettings={() => router.navigate('/(tabs)/settings')}
       />
 
       <ArticleDetailSheet
@@ -248,7 +280,7 @@ function createStyles(colors: Palette) {
       color: colors.stone500,
       fontWeight: '600',
     },
-    emptyCard: {
+    feedbackCard: {
       marginTop: 18,
       padding: 28,
       borderRadius: 28,
@@ -257,16 +289,32 @@ function createStyles(colors: Palette) {
       borderColor: colors.stone100,
       ...shadows.cardSoft,
     },
-    emptyTitle: {
+    feedbackTitle: {
       fontSize: 18,
       fontWeight: '800',
       color: colors.stone900,
       marginBottom: 8,
     },
-    emptyDescription: {
+    feedbackDescription: {
       fontSize: 13,
       lineHeight: 22,
       color: colors.stone500,
+    },
+    retryButton: {
+      alignSelf: 'flex-start',
+      marginTop: 18,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 999,
+      backgroundColor: colors.stone900,
+    },
+    retryButtonPressed: {
+      transform: [{ scale: 0.98 }],
+    },
+    retryButtonText: {
+      color: colors.white,
+      fontSize: 12,
+      fontWeight: '700',
     },
     actionButton: {
       width: 36,

@@ -1,4 +1,16 @@
-export type ArticleAttachment = Record<string, string>;
+export type ArticleAttachment = {
+  name?: string;
+  url?: string;
+  filename?: string;
+  title?: string;
+  file_name?: string;
+  link?: string;
+} & Record<string, string | undefined>;
+
+export type NormalizedArticleAttachment = {
+  name: string;
+  url: string;
+};
 
 export type Article = {
   id: number;

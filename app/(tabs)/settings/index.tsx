@@ -37,7 +37,7 @@ import type { Palette } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
-import { useArticleActivity } from '@/hooks/use-article-activity';
+import { resetArticleActivity, useArticleActivity } from '@/hooks/use-article-activity';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { setAuthToken } from '@/hooks/use-auth-token';
 import { clearAllArticleCache } from '@/storage/article-storage';
@@ -52,7 +52,12 @@ import { getDisplayName, getProfileAvatarUri, getProfileInitial } from '@/utils/
 export default function SettingsScreen() {
   const router = useRouter();
   const { profile, syncError, syncProfileFromRemote } = useUserProfile();
-  const { favoriteCount, historyCount } = useArticleActivity();
+  const {
+    favoriteCount,
+    historyCount,
+    isLoaded: isActivityLoaded,
+    error: activityError,
+  } = useArticleActivity();
   const { width: windowWidth } = useWindowDimensions();
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
@@ -141,6 +146,8 @@ export default function SettingsScreen() {
   const avatarUri = getProfileAvatarUri(profile);
   const profileTags = profile?.profile_tags ?? [];
   const profileBio = profile?.bio?.trim() || '这个人很低调，还没有留下简介';
+  const favoriteCountLabel = activityError && !isActivityLoaded ? '--' : `${favoriteCount}`;
+  const historyCountLabel = activityError && !isActivityLoaded ? '--' : `${historyCount}`;
   const isAdmin = displayName.trim().toLowerCase() === 'admin';
   const vipExpiredAt = profile?.vip_expired_at ? new Date(profile.vip_expired_at) : null;
   const vipExpiredAtValid = vipExpiredAt ? !Number.isNaN(vipExpiredAt.getTime()) : false;
@@ -162,6 +169,7 @@ export default function SettingsScreen() {
 
   const handleLogout = useCallback(async () => {
     await clearAuthStorage();
+    resetArticleActivity();
     await clearChatHistory();
     await clearAllArticleCache();
     await setAuthToken(null);
@@ -249,6 +257,9 @@ export default function SettingsScreen() {
 
         <View style={styles.card}>
           <Text style={styles.cardSectionTitle}>我的 OA</Text>
+          {activityError && !isActivityLoaded ? (
+            <Text style={styles.cardSectionHint}>收藏与历史服务暂不可用</Text>
+          ) : null}
           <Pressable
             onPress={() => router.push('/(tabs)/settings/favorites')}
             style={({ pressed }) => [styles.cardRow, pressed && styles.cardRowPressed]}
@@ -260,7 +271,7 @@ export default function SettingsScreen() {
               <Text style={styles.cardRowText}>OA帖子收藏</Text>
             </View>
             <View style={styles.cardRowMeta}>
-              <Text style={styles.cardCountBadge}>{favoriteCount}</Text>
+              <Text style={styles.cardCountBadge}>{favoriteCountLabel}</Text>
               <CaretRight size={16} color={palette.stone300} weight="bold" />
             </View>
           </Pressable>
@@ -275,7 +286,7 @@ export default function SettingsScreen() {
               <Text style={styles.cardRowText}>OA观看记录</Text>
             </View>
             <View style={styles.cardRowMeta}>
-              <Text style={styles.cardCountBadge}>{historyCount}</Text>
+              <Text style={styles.cardCountBadge}>{historyCountLabel}</Text>
               <CaretRight size={16} color={palette.stone300} weight="bold" />
             </View>
           </Pressable>
@@ -444,8 +455,8 @@ export default function SettingsScreen() {
 
       <BottomDock
         activeTab="settings"
-        onHome={() => router.push('/(tabs)')}
-        onAi={() => router.push('/(tabs)/explore')}
+        onHome={() => router.navigate('/(tabs)')}
+        onAi={() => router.navigate('/(tabs)/explore')}
         onSettings={() => undefined}
       />
     </SafeAreaView>
@@ -601,6 +612,13 @@ function createStyles(colors: Palette) {
       marginBottom: 8,
       marginLeft: 8,
       marginTop: 2,
+    },
+    cardSectionHint: {
+      marginBottom: 8,
+      marginLeft: 8,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.imperial600,
     },
     cardRow: {
       flexDirection: 'row',

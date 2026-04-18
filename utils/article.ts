@@ -1,19 +1,9 @@
+import { normalizeArticleAttachments } from '@/utils/article-attachments';
+
 export function getAttachmentsCount(value: unknown) {
-  if (!value) {
-    return 0;
-  }
-  if (Array.isArray(value)) {
-    return value.length;
-  }
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed.length : 0;
-    } catch {
-      return 0;
-    }
-  }
-  return 0;
+  return normalizeArticleAttachments(
+    Array.isArray(value) || typeof value === 'string' ? value : null
+  ).length;
 }
 
 export function getPriority(title: string) {
