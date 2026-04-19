@@ -1,7 +1,15 @@
 import type { LocalArticleActivitySnapshot } from '@/hooks/article-activity-logic';
+import { getUserProfile } from '@/storage/auth-storage';
+import {
+  buildArticleActivityStorageKey,
+  resolveArticleActivityStorageScope,
+} from '@/storage/article-activity-scope';
 import { removeItem, getItem, setItem } from '@/storage/universal-storage';
 
-const ARTICLE_ACTIVITY_STORAGE_KEY = 'article_activity.local.v1';
+async function getArticleActivityStorageKey() {
+  const profile = await getUserProfile();
+  return buildArticleActivityStorageKey(resolveArticleActivityStorageScope(profile));
+}
 
 function emptySnapshot(): LocalArticleActivitySnapshot {
   return {
@@ -12,7 +20,7 @@ function emptySnapshot(): LocalArticleActivitySnapshot {
 }
 
 export async function getStoredArticleActivity(): Promise<LocalArticleActivitySnapshot> {
-  const raw = await getItem(ARTICLE_ACTIVITY_STORAGE_KEY);
+  const raw = await getItem(await getArticleActivityStorageKey());
   if (!raw) {
     return emptySnapshot();
   }
@@ -28,15 +36,15 @@ export async function getStoredArticleActivity(): Promise<LocalArticleActivitySn
           : {},
     };
   } catch {
-    await removeItem(ARTICLE_ACTIVITY_STORAGE_KEY);
+    await removeItem(await getArticleActivityStorageKey());
     return emptySnapshot();
   }
 }
 
 export async function setStoredArticleActivity(snapshot: LocalArticleActivitySnapshot) {
-  await setItem(ARTICLE_ACTIVITY_STORAGE_KEY, JSON.stringify(snapshot));
+  await setItem(await getArticleActivityStorageKey(), JSON.stringify(snapshot));
 }
 
 export async function clearStoredArticleActivity() {
-  await removeItem(ARTICLE_ACTIVITY_STORAGE_KEY);
+  await removeItem(await getArticleActivityStorageKey());
 }

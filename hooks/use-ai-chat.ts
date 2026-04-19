@@ -14,7 +14,7 @@ const MISSING_TOKEN_MESSAGE = '登录已过期，请重新登录。';
 
 const STREAM_RENDER_THROTTLE_MS = 48;
 
-export function useAiChat(token?: string | null, displayName?: string) {
+export function useAiChat(token?: string | null) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isThinking, setIsThinking] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -112,7 +112,6 @@ export function useAiChat(token?: string | null, displayName?: string) {
           await streamAiChat({
             question,
             token,
-            displayName,
             conversationId: activeConversationId,
             signal: abortController.signal,
             onStart: ({ conversationId: nextConversationId }) => {
@@ -151,7 +150,6 @@ export function useAiChat(token?: string | null, displayName?: string) {
           const fallback = await askAi(
             question,
             token,
-            displayName,
             activeConversationId,
             abortController.signal
           );
@@ -188,7 +186,7 @@ export function useAiChat(token?: string | null, displayName?: string) {
         setIsThinking(false);
       }
     },
-    [appendMessageText, conversationId, displayName, isThinking, setMessageText, token, updateRelated]
+    [appendMessageText, conversationId, isThinking, setMessageText, token, updateRelated]
   );
 
   const clearChat = useCallback(async () => {

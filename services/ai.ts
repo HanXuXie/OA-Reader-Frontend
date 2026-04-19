@@ -2,6 +2,7 @@ import EventSource from 'react-native-sse';
 
 import type { RelatedArticle } from '@/types/article';
 import { StreamAbortedError } from '@/services/ai-errors';
+import { buildAskAiPayload, buildStreamAiChatPayload } from '@/services/ai-payload';
 import { buildAuthHeaders, getApiBaseUrl } from '@/services/api';
 import {
   dedupeRelatedArticles,
@@ -52,7 +53,6 @@ async function parseErrorResponse(resp: Response) {
 export async function askAi(
   question: string,
   token: string,
-  displayName?: string,
   conversationId?: string | null,
   signal?: AbortSignal
 ) {
@@ -62,12 +62,7 @@ export async function askAi(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({
-      question,
-      top_k: 3,
-      display_name: displayName || undefined,
-      conversation_id: conversationId || undefined,
-    }),
+    body: JSON.stringify(buildAskAiPayload(question, conversationId)),
     signal,
   });
   if (!resp.ok) {
@@ -83,8 +78,6 @@ export async function askAi(
 type StreamAiChatOptions = {
   question: string;
   token: string;
-  displayName?: string;
-  topK?: number;
   conversationId?: string | null;
   signal?: AbortSignal;
   onStart?: (payload: { conversationId?: string }) => void;
@@ -112,8 +105,6 @@ function readCustomEventData(event: { data: string | null }) {
 export async function streamAiChat({
   question,
   token,
-  displayName,
-  topK = 3,
   conversationId,
   signal,
   onStart,
@@ -148,12 +139,7 @@ export async function streamAiChat({
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({
-        message: question,
-        top_k: topK,
-        display_name: displayName || undefined,
-        conversation_id: conversationId || undefined,
-      }),
+      body: JSON.stringify(buildStreamAiChatPayload(question, conversationId)),
     });
 
     const cleanup = () => {

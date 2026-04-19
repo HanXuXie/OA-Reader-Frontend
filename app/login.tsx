@@ -19,6 +19,7 @@ import { AmbientBackground } from '@/components/ambient-background';
 import { colors } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
 import { getApiBaseUrl } from '@/services/api';
+import { resetArticleActivity } from '@/hooks/use-article-activity';
 import { setAuthToken } from '@/hooks/use-auth-token';
 import { setUserProfileRaw } from '@/storage/auth-storage';
 
@@ -55,6 +56,7 @@ export default function LoginScreen() {
       }
 
       await setUserProfileRaw(JSON.stringify(data.user || {}));
+      resetArticleActivity();
       await setAuthToken(data.access_token || null);
 
       router.replace('/(tabs)');

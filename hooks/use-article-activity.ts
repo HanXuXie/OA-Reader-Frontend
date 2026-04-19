@@ -20,6 +20,8 @@ import {
   type ArticleActivityState,
 } from '@/hooks/article-activity-logic';
 import { useAuthToken } from '@/hooks/use-auth-token';
+import { getUserProfile, subscribeUserProfile } from '@/storage/auth-storage';
+import { resolveArticleActivityStorageScope } from '@/storage/article-activity-scope';
 import {
   clearStoredArticleActivity,
   getStoredArticleActivity,
@@ -41,6 +43,7 @@ let loadRequestVersion = 0;
 let localHydrationPromise: Promise<ArticleActivityState> | null = null;
 let favoriteSyncPromise: Promise<boolean> | null = null;
 let mutationSequence = 0;
+let activeStorageScope: string | null = null;
 
 function publishActivityState(nextState: ArticleActivityState) {
   activityState = nextState;
@@ -264,6 +267,7 @@ export function resetArticleActivity() {
   loadRequestVersion += 1;
   localHydrationPromise = null;
   favoriteSyncPromise = null;
+  activeStorageScope = null;
   publishActivityState(emptyArticleActivityState);
 }
 
@@ -278,6 +282,36 @@ export function useArticleActivity() {
     getArticleActivitySnapshot,
     getArticleActivitySnapshot
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const syncStorageScope = async () => {
+      const nextScope = resolveArticleActivityStorageScope(await getUserProfile());
+      if (cancelled) {
+        return;
+      }
+      if (activeStorageScope === null) {
+        activeStorageScope = nextScope;
+        return;
+      }
+      if (activeStorageScope !== nextScope) {
+        activeStorageScope = nextScope;
+        resetArticleActivity();
+        activeStorageScope = nextScope;
+      }
+    };
+
+    void syncStorageScope();
+    const unsubscribe = subscribeUserProfile(() => {
+      void syncStorageScope();
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     activeToken = token ?? null;

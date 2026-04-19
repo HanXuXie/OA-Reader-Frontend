@@ -19,6 +19,7 @@ import { LoginShellCard } from '@/components/web/login-shell-card';
 import type { Palette } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
 import { getApiBaseUrl } from '@/services/api';
+import { resetArticleActivity } from '@/hooks/use-article-activity';
 import { setAuthToken } from '@/hooks/use-auth-token';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
@@ -60,6 +61,7 @@ export default function LoginScreenWeb() {
       }
 
       await setUserProfileRaw(JSON.stringify(data.user || {}));
+      resetArticleActivity();
       await setAuthToken(data.access_token || null);
       router.replace('/(tabs)');
     } catch (err) {

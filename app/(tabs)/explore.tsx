@@ -70,7 +70,7 @@ export default function AiAssistantScreen() {
   const { addHistory } = useArticleActivity();
   const displayName = useDisplayName('用户');
   const mermaidScript = useMermaidScript();
-  const { messages, isThinking, sendChat, clearChat } = useAiChat(token, displayName);
+  const { messages, isThinking, sendChat, clearChat } = useAiChat(token);
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette, colorScheme), [colorScheme, palette]);
