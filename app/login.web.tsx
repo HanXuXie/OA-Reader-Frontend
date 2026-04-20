@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -16,14 +16,21 @@ import { useRouter } from 'expo-router';
 
 import { AmbientBackground } from '@/components/ambient-background';
 import { LoginShellCard } from '@/components/web/login-shell-card';
-import { colors } from '@/constants/palette';
+import type { Palette } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
 import { getApiBaseUrl } from '@/services/api';
 import { setAuthToken } from '@/hooks/use-auth-token';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { usePalette } from '@/hooks/use-palette';
 import { setUserProfileRaw } from '@/storage/auth-storage';
 
 export default function LoginScreenWeb() {
   const router = useRouter();
+  const colorScheme = useColorScheme() ?? 'light';
+  const palette = usePalette();
+  const styles = useMemo(() => createStyles(palette, colorScheme), [palette, colorScheme]);
+  const isDark = colorScheme === 'dark';
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -82,7 +89,7 @@ export default function LoginScreenWeb() {
                   </View>
                 </View>
                 <Text style={styles.title}>
-                  OA{'\n'}
+                  OA{`\n`}
                   <Text style={styles.titleAccent}>Reader.</Text>
                 </Text>
                 <Text style={styles.subtitle}>每日摘要 · 尊享智能</Text>
@@ -97,7 +104,7 @@ export default function LoginScreenWeb() {
                       value={username}
                       onChangeText={setUsername}
                       placeholder="请输入账号"
-                      placeholderTextColor={colors.stone300}
+                      placeholderTextColor={isDark ? 'rgba(255,255,255,0.55)' : palette.stone300}
                       autoCapitalize="none"
                       style={styles.input}
                     />
@@ -111,7 +118,7 @@ export default function LoginScreenWeb() {
                       value={password}
                       onChangeText={setPassword}
                       placeholder="请输入密码"
-                      placeholderTextColor={colors.stone300}
+                      placeholderTextColor={isDark ? 'rgba(255,255,255,0.55)' : palette.stone300}
                       secureTextEntry
                       style={styles.input}
                     />
@@ -129,7 +136,7 @@ export default function LoginScreenWeb() {
                 >
                   {isSubmitting ? (
                     <View style={styles.loadingRow}>
-                      <ActivityIndicator size="small" color={colors.gold400} />
+                      <ActivityIndicator size="small" color={isDark ? palette.white : palette.gold400} />
                       <Text style={styles.loginButtonText}>登录中...</Text>
                     </View>
                   ) : (
@@ -139,7 +146,7 @@ export default function LoginScreenWeb() {
                         <MaterialCommunityIcons
                           name="chevron-right"
                           size={22}
-                          color={colors.gold400}
+                          color={isDark ? palette.white : palette.gold400}
                         />
                       </View>
                     </>
@@ -165,148 +172,152 @@ export default function LoginScreenWeb() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.surface,
-  },
-  flex: {
-    flex: 1,
-  },
-  page: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 24,
-  },
-  brandBlock: {
-    gap: 12,
-  },
-  logoBox: {
-    width: 96,
-    height: 96,
-    borderRadius: 28,
-    backgroundColor: colors.stone900,
-    padding: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.logo,
-  },
-  logoInner: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 26,
-    backgroundColor: colors.white,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoImage: {
-    width: '100%',
-    height: '100%',
-  },
-  title: {
-    fontSize: 64,
-    fontWeight: '800',
-    color: colors.stone900,
-    lineHeight: 64,
-    letterSpacing: -1,
-  },
-  titleAccent: {
-    color: colors.gold500,
-    fontWeight: '800',
-  },
-  subtitle: {
-    color: colors.stone500,
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  formBlock: {
-    gap: 18,
-  },
-  inputGroup: {
-    gap: 8,
-  },
-  inputLabel: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.imperial600,
-  },
-  inputShell: {
-    backgroundColor: '#f4f4f4',
-    borderRadius: 28,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.85)',
-    paddingHorizontal: 20,
-    paddingVertical: 4,
-    ...shadows.softSubtle,
-  },
-  input: {
-    height: 48,
-    fontSize: 16,
-    color: colors.stone900,
-    fontWeight: '500',
-  },
-  loginButton: {
-    marginTop: 8,
-    height: 64,
-    backgroundColor: colors.stone900,
-    borderRadius: 32,
-    paddingLeft: 28,
-    paddingRight: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: colors.stone800,
-    ...shadows.primary,
-  },
-  loginButtonPressed: {
-    transform: [{ scale: 0.98 }],
-  },
-  loginButtonDisabled: {
-    opacity: 0.8,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  loginButtonText: {
-    color: colors.gold50,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  loginButtonIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secureRow: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    opacity: 0.7,
-  },
-  secureIcon: {
-    width: 14,
-    height: 14,
-    borderRadius: 3,
-  },
-  secureText: {
-    fontSize: 12,
-    letterSpacing: 4,
-    fontWeight: '700',
-    color: colors.stone500,
-  },
-  errorText: {
-    color: colors.imperial600,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-});
+function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
+  const isDark = colorScheme === 'dark';
+
+  return StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    flex: {
+      flex: 1,
+    },
+    page: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 24,
+    },
+    brandBlock: {
+      gap: 12,
+    },
+    logoBox: {
+      width: 96,
+      height: 96,
+      borderRadius: 28,
+      backgroundColor: colors.stone900,
+      padding: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...shadows.logo,
+    },
+    logoInner: {
+      width: '100%',
+      height: '100%',
+      borderRadius: 26,
+      backgroundColor: colors.white,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    logoImage: {
+      width: '100%',
+      height: '100%',
+    },
+    title: {
+      fontSize: 64,
+      fontWeight: '800',
+      color: colors.stone900,
+      lineHeight: 64,
+      letterSpacing: -1,
+    },
+    titleAccent: {
+      color: colors.gold500,
+      fontWeight: '800',
+    },
+    subtitle: {
+      color: colors.stone500,
+      fontSize: 16,
+      fontWeight: '700',
+      letterSpacing: 0.5,
+    },
+    formBlock: {
+      gap: 18,
+    },
+    inputGroup: {
+      gap: 8,
+    },
+    inputLabel: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: isDark ? colors.stone900 : colors.imperial600,
+    },
+    inputShell: {
+      backgroundColor: isDark ? 'rgba(20, 19, 18, 0.92)' : '#f4f4f4',
+      borderRadius: 28,
+      borderWidth: 1,
+      borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.85)',
+      paddingHorizontal: 20,
+      paddingVertical: 4,
+      ...shadows.softSubtle,
+    },
+    input: {
+      height: 48,
+      fontSize: 16,
+      color: colors.stone900,
+      fontWeight: '500',
+    },
+    loginButton: {
+      marginTop: 8,
+      height: 64,
+      backgroundColor: colors.stone900,
+      borderRadius: 32,
+      paddingLeft: 28,
+      paddingRight: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderWidth: 1,
+      borderColor: isDark ? 'rgba(255,255,255,0.08)' : colors.stone800,
+      ...shadows.primary,
+    },
+    loginButtonPressed: {
+      transform: [{ scale: 0.98 }],
+    },
+    loginButtonDisabled: {
+      opacity: 0.8,
+    },
+    loadingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    loginButtonText: {
+      color: isDark ? colors.white : colors.gold50,
+      fontSize: 18,
+      fontWeight: '700',
+    },
+    loginButtonIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.08)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    secureRow: {
+      marginTop: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      opacity: 0.7,
+    },
+    secureIcon: {
+      width: 14,
+      height: 14,
+      borderRadius: 3,
+    },
+    secureText: {
+      fontSize: 12,
+      letterSpacing: 4,
+      fontWeight: '700',
+      color: isDark ? colors.stone700 : colors.stone500,
+    },
+    errorText: {
+      color: colors.imperial600,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+  });
+}
