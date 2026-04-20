@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CaretLeft, Trash } from 'phosphor-react-native';
+import { CaretLeft } from 'phosphor-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '@/components/ambient-background';
@@ -20,8 +20,8 @@ import { TopBar } from '@/components/top-bar';
 import { getTabContentBottomPadding } from '@/constants/layout-metrics';
 import type { Palette } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
-import { useArticleActivity } from '@/hooks/use-article-activity';
 import { useAuthToken } from '@/hooks/use-auth-token';
+import { useFavorites } from '@/hooks/use-favorites';
 import { usePalette } from '@/hooks/use-palette';
 import { fetchArticleDetail } from '@/services/articles';
 import { getCachedArticleDetail, setCachedArticleDetail } from '@/storage/article-storage';
@@ -29,47 +29,83 @@ import type { Article, ArticleDetail } from '@/types/article';
 import { getAttachmentsCount, getPriority } from '@/utils/article';
 import { formatDateLabel } from '@/utils/date';
 
-type ArticleActivityScreenProps = {
-  mode: 'favorites' | 'history';
+type FavoritesScreenProps = {
   title: string;
   emptyTitle: string;
   emptyDescription: string;
 };
 
-export function ArticleActivityScreen({
-  mode,
+export function FavoritesScreen({
   title,
   emptyTitle,
   emptyDescription,
-}: ArticleActivityScreenProps) {
+}: FavoritesScreenProps) {
   const router = useRouter();
   const token = useAuthToken();
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette), [palette]);
-  const {
-    favoriteArticles,
-    historyArticles,
-    favoriteIds,
-    historyIds,
-    isLoading,
-    isLoaded,
-    error,
-    reload,
-    toggleFavorite,
-    addHistory,
-    clearHistory,
-  } = useArticleActivity();
+  const { articleIds, favoriteIds, isLoading, isLoaded, error, reload, toggleFavorite } =
+    useFavorites();
 
+  const [favoriteArticles, setFavoriteArticles] = useState<Article[]>([]);
+  const [isResolvingArticles, setIsResolvingArticles] = useState(false);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
   const [activeDetail, setActiveDetail] = useState<ArticleDetail | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
 
-  const articles = mode === 'favorites' ? favoriteArticles : historyArticles;
   const shouldShowErrorState = !!error && !isLoaded;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (articleIds.length === 0) {
+      setFavoriteArticles([]);
+      setIsResolvingArticles(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const resolveArticles = async () => {
+      setIsResolvingArticles(true);
+
+      const resolved = await Promise.all(
+        articleIds.map(async (articleId) => {
+          const cached = await getCachedArticleDetail(articleId);
+          if (cached) {
+            return cached;
+          }
+
+          try {
+            const detail = await fetchArticleDetail(articleId, token);
+            await setCachedArticleDetail(detail);
+            return detail;
+          } catch {
+            return {
+              id: articleId,
+              title: `OA Article ${articleId}`,
+            } satisfies Article;
+          }
+        })
+      );
+
+      if (cancelled) {
+        return;
+      }
+
+      setFavoriteArticles(resolved);
+      setIsResolvingArticles(false);
+    };
+
+    void resolveArticles();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [articleIds, token]);
 
   const handleOpenArticle = useCallback(
     async (article: Article) => {
-      void addHistory(article);
       setActiveArticle(article);
       setSheetVisible(true);
 
@@ -88,7 +124,7 @@ export function ArticleActivityScreen({
         setActiveDetail(null);
       }
     },
-    [addHistory, token]
+    [token]
   );
 
   const handleCloseArticle = useCallback(() => {
@@ -107,32 +143,16 @@ export function ArticleActivityScreen({
     [toggleFavorite]
   );
 
-  const handleClearHistory = useCallback(() => {
-    Alert.alert('清空观看记录', '确定清空全部 OA 观看记录吗？', [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '清空',
-        style: 'destructive',
-        onPress: () => {
-          void clearHistory().then((result) => {
-            if (!result.ok) {
-              Alert.alert('清空失败', result.error);
-            }
-          });
-        },
-      },
-    ]);
-  }, [clearHistory]);
-
   const renderItem = useCallback(
     ({ item, index }: { item: Article; index: number }) => {
       const attachmentsCount = getAttachmentsCount(item.attachments);
       const priority = getPriority(item.title);
+
       return (
         <ArticleCard
           article={item}
           index={index}
-          isRead={!!historyIds[item.id]}
+          isRead={false}
           isFavorited={!!favoriteIds[item.id]}
           attachmentsCount={attachmentsCount}
           priority={priority}
@@ -145,32 +165,13 @@ export function ArticleActivityScreen({
         />
       );
     },
-    [favoriteIds, handleOpenArticle, handleToggleFavorite, historyIds]
+    [favoriteIds, handleOpenArticle, handleToggleFavorite]
   );
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <AmbientBackground variant="explore" />
-      <TopBar
-        variant="explore"
-        title={title}
-        dateText={formatDateLabel()}
-        actions={
-          mode === 'history' && articles.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="清空观看记录"
-              onPress={handleClearHistory}
-              style={({ pressed }) => [
-                styles.actionButton,
-                pressed && styles.actionButtonPressed,
-              ]}
-            >
-              <Trash size={16} color={palette.imperial600} weight="bold" />
-            </Pressable>
-          ) : undefined
-        }
-      />
+      <TopBar variant="explore" title={title} dateText={formatDateLabel()} />
 
       <View style={styles.content}>
         <Pressable
@@ -184,30 +185,32 @@ export function ArticleActivityScreen({
         {!isLoaded && isLoading ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator color={palette.gold400} />
-            <Text style={styles.loadingText}>正在加载 OA 帖子...</Text>
+            <Text style={styles.loadingText}>正在加载收藏文章...</Text>
+          </View>
+        ) : favoriteArticles.length === 0 && isResolvingArticles ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator color={palette.gold400} />
+            <Text style={styles.loadingText}>正在整理收藏文章...</Text>
           </View>
         ) : shouldShowErrorState ? (
           <View style={styles.feedbackCard}>
-            <Text style={styles.feedbackTitle}>收藏与历史服务暂不可用</Text>
+            <Text style={styles.feedbackTitle}>收藏服务暂不可用</Text>
             <Text style={styles.feedbackDescription}>{error}</Text>
             <Pressable
               onPress={() => void reload()}
-              style={({ pressed }) => [
-                styles.retryButton,
-                pressed && styles.retryButtonPressed,
-              ]}
+              style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
             >
               <Text style={styles.retryButtonText}>重新加载</Text>
             </Pressable>
           </View>
-        ) : articles.length === 0 ? (
+        ) : favoriteArticles.length === 0 ? (
           <View style={styles.feedbackCard}>
             <Text style={styles.feedbackTitle}>{emptyTitle}</Text>
             <Text style={styles.feedbackDescription}>{emptyDescription}</Text>
           </View>
         ) : (
           <FlatList
-            data={articles}
+            data={favoriteArticles}
             keyExtractor={(item) => item.id.toString()}
             renderItem={renderItem}
             showsVerticalScrollIndicator={false}
@@ -315,19 +318,6 @@ function createStyles(colors: Palette) {
       color: colors.white,
       fontSize: 12,
       fontWeight: '700',
-    },
-    actionButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.white,
-      borderWidth: 1,
-      borderColor: colors.imperial100,
-    },
-    actionButtonPressed: {
-      transform: [{ scale: 0.96 }],
     },
   });
 }

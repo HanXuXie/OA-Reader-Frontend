@@ -1,14 +1,11 @@
 import { buildAuthHeaders, getApiBaseUrl } from '@/services/api';
-import type { Article } from '@/types/article';
 
 const ARTICLE_ACTIVITY_API = {
   favorites: '/user/articles/favorites',
-  history: '/user/articles/history',
 } as const;
 
-export type ArticleActivityResponse = {
-  articles: Article[];
-  total: number;
+export type FavoriteArticleIdsResponse = {
+  article_ids: number[];
 };
 
 function buildAuthorizedHeaders(token: string) {
@@ -37,7 +34,7 @@ async function fetchActivityList(path: string, token: string, limit: number) {
     throw new Error(await parseErrorMessage(response));
   }
 
-  return (await response.json()) as ArticleActivityResponse;
+  return (await response.json()) as FavoriteArticleIdsResponse;
 }
 
 async function sendActivityMutation(path: string, token: string, method: 'POST' | 'DELETE') {
@@ -51,7 +48,7 @@ async function sendActivityMutation(path: string, token: string, method: 'POST' 
   }
 }
 
-export async function fetchFavoriteArticles(token: string, limit: number) {
+export async function fetchFavoriteArticleIds(token: string, limit: number) {
   return await fetchActivityList(ARTICLE_ACTIVITY_API.favorites, token, limit);
 }
 
@@ -61,16 +58,4 @@ export async function addFavoriteArticle(token: string, articleId: number) {
 
 export async function removeFavoriteArticle(token: string, articleId: number) {
   await sendActivityMutation(`${ARTICLE_ACTIVITY_API.favorites}/${articleId}`, token, 'DELETE');
-}
-
-export async function fetchHistoryArticles(token: string, limit: number) {
-  return await fetchActivityList(ARTICLE_ACTIVITY_API.history, token, limit);
-}
-
-export async function recordArticleHistory(token: string, articleId: number) {
-  await sendActivityMutation(`${ARTICLE_ACTIVITY_API.history}/${articleId}`, token, 'POST');
-}
-
-export async function clearArticleHistory(token: string) {
-  await sendActivityMutation(ARTICLE_ACTIVITY_API.history, token, 'DELETE');
 }

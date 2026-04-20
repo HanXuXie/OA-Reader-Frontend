@@ -31,8 +31,8 @@ import {
 } from 'phosphor-react-native';
 
 import type { Palette } from '@/constants/palette';
-import { useArticleActivity } from '@/hooks/use-article-activity';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useFavorites } from '@/hooks/use-favorites';
 import { usePalette } from '@/hooks/use-palette';
 import type { Article, ArticleDetail } from '@/types/article';
 import { normalizeArticleAttachments } from '@/utils/article-attachments';
@@ -242,7 +242,7 @@ export function ArticleDetailSheet({
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette, colorScheme), [colorScheme, palette]);
-  const { favoriteIds, toggleFavorite } = useArticleActivity();
+  const { favoriteIds, toggleFavorite } = useFavorites();
   const attachments = useMemo(
     () => parseAttachments(detail?.attachments ?? article?.attachments ?? null),
     [article?.attachments, detail?.attachments]

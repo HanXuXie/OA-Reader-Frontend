@@ -19,7 +19,6 @@ import {
   BellRinging,
   CaretRight,
   Code,
-  Eye,
   HeartStraight,
   HouseSimple,
   MoonStars,
@@ -36,12 +35,8 @@ import { getTabContentBottomPadding } from '@/constants/layout-metrics';
 import type { Palette } from '@/constants/palette';
 import { shadows } from '@/constants/shadows';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { resetFavorites, useFavorites } from '@/hooks/use-favorites';
 import { usePalette } from '@/hooks/use-palette';
-import {
-  clearPersistedArticleActivity,
-  resetArticleActivity,
-  useArticleActivity,
-} from '@/hooks/use-article-activity';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { setAuthToken } from '@/hooks/use-auth-token';
 import { clearAllArticleCache } from '@/storage/article-storage';
@@ -58,10 +53,9 @@ export default function SettingsScreen() {
   const { profile, syncError, syncProfileFromRemote } = useUserProfile();
   const {
     favoriteCount,
-    historyCount,
     isLoaded: isActivityLoaded,
     error: activityError,
-  } = useArticleActivity();
+  } = useFavorites();
   const { width: windowWidth } = useWindowDimensions();
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
@@ -151,7 +145,6 @@ export default function SettingsScreen() {
   const profileTags = profile?.profile_tags ?? [];
   const profileBio = profile?.bio?.trim() || '这个人很低调，还没有留下简介';
   const favoriteCountLabel = activityError && !isActivityLoaded ? '--' : `${favoriteCount}`;
-  const historyCountLabel = activityError && !isActivityLoaded ? '--' : `${historyCount}`;
   const isAdmin = displayName.trim().toLowerCase() === 'admin';
   const vipExpiredAt = profile?.vip_expired_at ? new Date(profile.vip_expired_at) : null;
   const vipExpiredAtValid = vipExpiredAt ? !Number.isNaN(vipExpiredAt.getTime()) : false;
@@ -173,8 +166,7 @@ export default function SettingsScreen() {
 
   const handleLogout = useCallback(async () => {
     await clearAuthStorage();
-    await clearPersistedArticleActivity();
-    resetArticleActivity();
+    resetFavorites();
     await clearChatHistory();
     await clearAllArticleCache();
     await setAuthToken(null);
@@ -263,7 +255,7 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <Text style={styles.cardSectionTitle}>我的 OA</Text>
           {activityError && !isActivityLoaded ? (
-            <Text style={styles.cardSectionHint}>收藏与历史服务暂不可用</Text>
+            <Text style={styles.cardSectionHint}>收藏服务暂不可用</Text>
           ) : null}
           <Pressable
             onPress={() => router.push('/(tabs)/settings/favorites')}
@@ -277,21 +269,6 @@ export default function SettingsScreen() {
             </View>
             <View style={styles.cardRowMeta}>
               <Text style={styles.cardCountBadge}>{favoriteCountLabel}</Text>
-              <CaretRight size={16} color={palette.stone300} weight="bold" />
-            </View>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/(tabs)/settings/history')}
-            style={({ pressed }) => [styles.cardRow, pressed && styles.cardRowPressed]}
-          >
-            <View style={styles.cardRowLeft}>
-              <View style={styles.cardIcon}>
-                <Eye size={16} color={palette.stone600} weight="fill" />
-              </View>
-              <Text style={styles.cardRowText}>OA观看记录</Text>
-            </View>
-            <View style={styles.cardRowMeta}>
-              <Text style={styles.cardCountBadge}>{historyCountLabel}</Text>
               <CaretRight size={16} color={palette.stone300} weight="bold" />
             </View>
           </Pressable>
