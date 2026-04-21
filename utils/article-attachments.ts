@@ -8,9 +8,8 @@ const ATTACHMENT_NAME_KEYS = [
   'title',
   'file_name',
   '名称',
-  '鍚嶇О',
 ] as const;
-const ATTACHMENT_URL_KEYS = ['url', 'link', '链接', '閾炬帴'] as const;
+const ATTACHMENT_URL_KEYS = ['url', 'link', '链接'] as const;
 
 function parseAttachmentArray(
   input: ArticleAttachment[] | string | null | undefined
