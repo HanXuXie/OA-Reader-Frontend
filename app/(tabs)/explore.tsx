@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,6 +35,7 @@ import { useMermaidScript } from '@/hooks/use-mermaid';
 import { usePalette } from '@/hooks/use-palette';
 import type { Palette } from '@/constants/palette';
 import { buildArticleFromRelated, fetchArticleDetail } from '@/services/articles';
+import { clearAiMemory } from '@/services/ai';
 import { formatDateLabel, getDayPeriod } from '@/utils/date';
 import { prefersMarkdownTableRequest, segmentMarkdownForMobile } from '@/utils/mobile-ai-markdown';
 import type { Article, ArticleDetail, RelatedArticle } from '@/types/article';
@@ -88,6 +90,44 @@ export default function AiAssistantScreen() {
     return () => {
       showSubscription.remove();
       hideSubscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return;
+    }
+
+    const styleId = 'ai-chat-scrollbar-style';
+    if (document.getElementById(styleId)) {
+      return;
+    }
+
+    const styleEl = document.createElement('style');
+    styleEl.id = styleId;
+    styleEl.textContent = `
+      #ai-chat-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(120, 113, 108, 0.72) transparent;
+      }
+      #ai-chat-scroll::-webkit-scrollbar {
+        width: 8px;
+      }
+      #ai-chat-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      #ai-chat-scroll::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, rgba(148, 163, 184, 0.95), rgba(120, 113, 108, 0.88));
+        border-radius: 999px;
+      }
+      #ai-chat-scroll::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(180deg, rgba(120, 113, 108, 0.96), rgba(87, 83, 78, 0.92));
+      }
+    `;
+    document.head.appendChild(styleEl);
+
+    return () => {
+      styleEl.remove();
     };
   }, []);
 
@@ -147,8 +187,15 @@ export default function AiAssistantScreen() {
     setInput('');
     setExpandedSources({});
     closeArticle();
+    if (Platform.OS === 'web' && token) {
+      try {
+        await clearAiMemory(token);
+      } catch {
+        // 兼容接口失败时不阻塞本地会话重置
+      }
+    }
     await clearChat();
-  }, [clearChat, closeArticle]);
+  }, [clearChat, closeArticle, token]);
 
   const renderMarkdownWithMermaid = useCallback((
     content: string,
@@ -242,8 +289,9 @@ export default function AiAssistantScreen() {
       <View style={styles.flex}>
         <ScrollView
           ref={scrollRef}
+          nativeID="ai-chat-scroll"
           contentContainerStyle={styles.chatContainer}
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator={Platform.OS === 'web'}
           onContentSizeChange={scrollToEnd}
         >
           

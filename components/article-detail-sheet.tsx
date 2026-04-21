@@ -4,6 +4,7 @@ import {
   Dimensions,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -262,6 +263,7 @@ export function ArticleDetailSheet({
   detail,
   onClose,
 }: ArticleDetailSheetProps) {
+  const isWeb = Platform.OS === 'web';
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette, colorScheme), [colorScheme, palette]);
@@ -323,11 +325,12 @@ export function ArticleDetailSheet({
 
   return (
     <Modal transparent visible={mounted} animationType="none">
-      <View style={styles.sheetOverlay}>
+      <View style={[styles.sheetOverlay, isWeb && styles.sheetOverlayWeb]}>
         <Pressable style={styles.sheetBackdrop} onPress={onClose} />
         <Animated.View
           style={[
             styles.sheetContainer,
+            isWeb && styles.sheetContainerWeb,
             { transform: [{ translateY: sheetAnim }] },
           ]}
         >
@@ -445,6 +448,9 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
       flex: 1,
       justifyContent: 'flex-end',
     },
+    sheetOverlayWeb: {
+      alignItems: 'center',
+    },
     sheetBackdrop: {
       ...StyleSheet.absoluteFillObject,
       backgroundColor: isDark ? 'rgba(0, 0, 0, 0.65)' : 'rgba(28, 25, 23, 0.4)',
@@ -455,6 +461,10 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
       borderTopLeftRadius: 40,
       borderTopRightRadius: 40,
       overflow: 'hidden',
+    },
+    sheetContainerWeb: {
+      width: '100%',
+      maxWidth: 960,
     },
     sheetHandle: {
       position: 'absolute',
