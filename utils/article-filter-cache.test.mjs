@@ -5,6 +5,7 @@ import {
   buildArticlesFromDateCache,
   countArticlesFromDateCache,
   getArticleDateKey,
+  getLocalDateKey,
   mergeArticlesIntoDateCache,
 } from './article-filter-cache.ts';
 
@@ -78,4 +79,8 @@ test('getArticleDateKey supports published_on and created_at fallback', () => {
     }),
     '2026-04-17'
   );
+});
+
+test('getLocalDateKey keeps the device local day instead of converting to UTC', () => {
+  assert.equal(getLocalDateKey(new Date(2026, 3, 21, 0, 30)), '2026-04-21');
 });

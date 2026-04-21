@@ -4,6 +4,7 @@ import { useAuthToken } from './use-auth-token';
 import {
   applyFavoriteIdsSnapshot,
   applyOptimisticFavoriteToggle,
+  beginFavoritesTokenSwitch,
   emptyFavoritesState,
   type FavoritesState,
 } from './favorites-state';
@@ -125,8 +126,14 @@ export function useFavorites() {
       return;
     }
 
-    if ((loadedToken !== token || !favoritesState.isLoaded) && !loadPromise) {
-      void loadFavorites(token, loadedToken !== token);
+    if (loadedToken !== token) {
+      publishFavoritesState(beginFavoritesTokenSwitch(favoritesState));
+      void loadFavorites(token, true);
+      return;
+    }
+
+    if (!favoritesState.isLoaded && !loadPromise) {
+      void loadFavorites(token, false);
     }
   }, [token]);
 

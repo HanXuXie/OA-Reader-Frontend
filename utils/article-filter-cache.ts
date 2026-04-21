@@ -5,6 +5,13 @@ function normalizeUnit(unit?: string) {
   return trimmed ? trimmed : null;
 }
 
+export function getLocalDateKey(date: Date = new Date()) {
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, '0');
+  const day = `${date.getDate()}`.padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function getArticleSortTime(article: Article) {
   const raw = article.created_at || article.published_on;
   if (!raw) {
@@ -26,10 +33,7 @@ export function getArticleDateKey(article: Article) {
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return getLocalDateKey(date);
 }
 
 export function sortArticlesByDateDesc(list: Article[]) {

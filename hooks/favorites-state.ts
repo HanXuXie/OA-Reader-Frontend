@@ -74,3 +74,14 @@ export function applyOptimisticFavoriteToggle(options: {
     error: null,
   };
 }
+
+export function beginFavoritesTokenSwitch(state: FavoritesState): FavoritesState {
+  return {
+    ...state,
+    articleIds: [],
+    favoriteIds: {},
+    isLoading: true,
+    isLoaded: false,
+    error: null,
+  };
+}

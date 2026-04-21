@@ -50,6 +50,7 @@ import {
   buildArticlesFromDateCache,
   countArticlesFromDateCache,
   getArticleDateKey,
+  getLocalDateKey,
   mergeArticlesIntoDateCache,
   sortArticlesByDateDesc,
 } from '@/utils/article-filter-cache';
@@ -1203,7 +1204,7 @@ type CalendarCell = {
 };
 
 function getTodayDateKey() {
-  return new Date().toISOString().slice(0, 10);
+  return getLocalDateKey();
 }
 
 function shiftDateKey(dateKey: string, offsetDays: number) {

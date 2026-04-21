@@ -26,6 +26,7 @@ import { usePalette } from '@/hooks/use-palette';
 import { fetchArticleDetail } from '@/services/articles';
 import { getCachedArticleDetail, setCachedArticleDetail } from '@/storage/article-storage';
 import type { Article, ArticleDetail } from '@/types/article';
+import { mapWithConcurrencyLimit } from '@/utils/async-batch';
 import { getAttachmentsCount, getPriority } from '@/utils/article';
 import { formatDateLabel } from '@/utils/date';
 
@@ -34,6 +35,8 @@ type FavoritesScreenProps = {
   emptyTitle: string;
   emptyDescription: string;
 };
+
+const FAVORITE_DETAIL_RESOLVE_CONCURRENCY = 6;
 
 export function FavoritesScreen({
   title,
@@ -69,8 +72,10 @@ export function FavoritesScreen({
     const resolveArticles = async () => {
       setIsResolvingArticles(true);
 
-      const resolved = await Promise.all(
-        articleIds.map(async (articleId) => {
+      const resolved = await mapWithConcurrencyLimit(
+        articleIds,
+        FAVORITE_DETAIL_RESOLVE_CONCURRENCY,
+        async (articleId) => {
           const cached = await getCachedArticleDetail(articleId);
           if (cached) {
             return cached;
@@ -86,7 +91,7 @@ export function FavoritesScreen({
               title: `OA Article ${articleId}`,
             } satisfies Article;
           }
-        })
+        }
       );
 
       if (cancelled) {

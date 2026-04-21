@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   applyFavoriteIdsSnapshot,
   applyOptimisticFavoriteToggle,
+  beginFavoritesTokenSwitch,
   emptyFavoritesState,
 } from './favorites-state.ts';
 
@@ -52,4 +53,22 @@ test('applyOptimisticFavoriteToggle removes a favorite and preserves remaining o
   assert.deepEqual(nextState.articleIds, [3]);
   assert.equal(nextState.favoriteIds[8], undefined);
   assert.equal(nextState.favoriteIds[3], true);
+});
+
+test('beginFavoritesTokenSwitch clears visible favorites before loading another account', () => {
+  const state = applyFavoriteIdsSnapshot({
+    state: {
+      ...emptyFavoritesState,
+      error: 'old error',
+    },
+    articleIds: [8, 3],
+  });
+
+  const nextState = beginFavoritesTokenSwitch(state);
+
+  assert.deepEqual(nextState.articleIds, []);
+  assert.deepEqual(nextState.favoriteIds, {});
+  assert.equal(nextState.isLoading, true);
+  assert.equal(nextState.isLoaded, false);
+  assert.equal(nextState.error, null);
 });

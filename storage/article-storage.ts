@@ -11,6 +11,9 @@ import {
   selectArticleCacheKeysToPrune,
   type CacheEntry,
 } from '@/utils/article-cache-prune';
+import {
+  getLocalDateKey,
+} from '@/utils/article-filter-cache';
 
 const DAY_KEY_PREFIX = 'articles.day.';
 const DETAIL_KEY_PREFIX = 'articles.detail.';
@@ -39,7 +42,7 @@ export type PaginationState = {
 };
 
 export function getTodayDateString() {
-  return new Date().toISOString().slice(0, 10);
+  return getLocalDateKey();
 }
 
 function dayKey(dateStr: string) {
