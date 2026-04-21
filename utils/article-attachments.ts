@@ -1,7 +1,16 @@
 import type { ArticleAttachment, NormalizedArticleAttachment } from '@/types/article';
 
-const ATTACHMENT_NAME_KEYS = ['name', 'filename', 'title', 'file_name'] as const;
-const ATTACHMENT_URL_KEYS = ['url', 'link'] as const;
+// Keep legacy attachment payload compatibility in one place so cached/old detail
+// records can still be rendered even before they are refreshed from the backend.
+const ATTACHMENT_NAME_KEYS = [
+  'name',
+  'filename',
+  'title',
+  'file_name',
+  '名称',
+  '鍚嶇О',
+] as const;
+const ATTACHMENT_URL_KEYS = ['url', 'link', '链接', '閾炬帴'] as const;
 
 function parseAttachmentArray(
   input: ArticleAttachment[] | string | null | undefined
