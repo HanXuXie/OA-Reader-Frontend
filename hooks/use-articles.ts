@@ -120,7 +120,7 @@ export function useArticles(token?: string | null) {
     } finally {
       setIsLoadingMore(false);
     }
-  }, [hasMore, isLoadingMore, nextBeforeDate, nextBeforeId, token]);
+  }, [isLoadingMore, nextBeforeId, nextBeforeDate, hasMore, token]);
 
   const refreshArticles = useCallback(async () => {
     setIsRefreshing(true);
