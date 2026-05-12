@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,7 +30,9 @@ export default function LoginScreenWeb() {
   const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
   const palette = usePalette();
-  const styles = useMemo(() => createStyles(palette, colorScheme), [palette, colorScheme]);
+  const { width } = useWindowDimensions();
+  const isCompact = width < 768;
+  const styles = useMemo(() => createStyles(palette, colorScheme, isCompact), [palette, colorScheme, isCompact]);
   const isDark = colorScheme === 'dark';
 
   const [username, setUsername] = useState('');
@@ -174,7 +177,7 @@ export default function LoginScreenWeb() {
   );
 }
 
-function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
+function createStyles(colors: Palette, colorScheme: 'light' | 'dark', isCompact: boolean) {
   const isDark = colorScheme === 'dark';
 
   return StyleSheet.create({
@@ -188,16 +191,17 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
     page: {
       flexGrow: 1,
       justifyContent: 'center',
-      paddingHorizontal: 20,
-      paddingVertical: 24,
+      paddingHorizontal: isCompact ? 16 : 20,
+      paddingVertical: isCompact ? 16 : 24,
     },
     brandBlock: {
-      gap: 12,
+      gap: isCompact ? 8 : 12,
+      alignItems: isCompact ? 'center' : 'flex-start',
     },
     logoBox: {
-      width: 96,
-      height: 96,
-      borderRadius: 28,
+      width: isCompact ? 72 : 96,
+      height: isCompact ? 72 : 96,
+      borderRadius: isCompact ? 20 : 28,
       backgroundColor: colors.stone900,
       padding: 2,
       alignItems: 'center',
@@ -207,7 +211,7 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
     logoInner: {
       width: '100%',
       height: '100%',
-      borderRadius: 26,
+      borderRadius: isCompact ? 18 : 26,
       backgroundColor: colors.white,
       overflow: 'hidden',
       alignItems: 'center',
@@ -218,11 +222,12 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
       height: '100%',
     },
     title: {
-      fontSize: 64,
+      fontSize: isCompact ? 48 : 64,
       fontWeight: '800',
       color: colors.stone900,
-      lineHeight: 64,
+      lineHeight: isCompact ? 48 : 64,
       letterSpacing: -1,
+      textAlign: isCompact ? 'center' : 'left',
     },
     titleAccent: {
       color: colors.gold500,
@@ -230,9 +235,10 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
     },
     subtitle: {
       color: colors.stone500,
-      fontSize: 16,
+      fontSize: isCompact ? 14 : 16,
       fontWeight: '700',
       letterSpacing: 0.5,
+      textAlign: isCompact ? 'center' : 'left',
     },
     formBlock: {
       gap: 18,
@@ -302,6 +308,7 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
       marginTop: 10,
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       gap: 8,
       opacity: 0.7,
     },
@@ -320,6 +327,7 @@ function createStyles(colors: Palette, colorScheme: 'light' | 'dark') {
       color: colors.imperial600,
       fontSize: 12,
       fontWeight: '600',
+      textAlign: 'center',
     },
   });
 }
