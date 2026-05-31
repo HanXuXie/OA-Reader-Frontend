@@ -1,5 +1,4 @@
 // OAP-app/utils/filter-helpers.ts
-import { getLocalDateKey } from '@/utils/article-filter-cache';
 
 // ─── 常量 ───
 
@@ -137,10 +136,6 @@ export function sortUnitsByPinyin(list: string[]): string[] {
 
 // ─── 日期工具 ───
 
-export function getTodayDateKey(): string {
-  return getLocalDateKey();
-}
-
 export function shiftDateKey(dateKey: string, offsetDays: number): string {
   const base = new Date(`${dateKey}T00:00:00Z`);
   base.setDate(base.getDate() + offsetDays);
@@ -172,6 +167,7 @@ export function resolveDateRange(start: string | null, end: string | null): { st
 
 export function buildDateRangeKeys(start: string, end: string): string[] {
   if (!start || !end || start > end) return [];
+  if (start === end) return [start];
   const keys: string[] = [];
   let cursor = start;
   while (cursor <= end) {

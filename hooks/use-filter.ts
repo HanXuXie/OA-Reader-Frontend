@@ -7,6 +7,7 @@ import {
   buildArticlesFromDateCache,
   countArticlesFromDateCache,
   getArticleDateKey,
+  getLocalDateKey,
   mergeArticlesIntoDateCache,
   sortArticlesByDateDesc,
 } from '@/utils/article-filter-cache';
@@ -16,7 +17,6 @@ import {
   getMissingDateSpans,
   getMonthKey,
   getOldestDateKey,
-  getTodayDateKey,
   MAX_RECENT_UNITS,
   normalizeUnit,
   resolveDateRange,
@@ -44,7 +44,7 @@ export function useFilter(articles: Article[], isLoading: boolean, token?: strin
   const [unitExpanded, setUnitExpanded] = useState(false);
 
   // ─── 日期 ───
-  const defaultDateRef = useRef(getTodayDateKey());
+  const defaultDateRef = useRef(getLocalDateKey());
   const [selectedDate, setSelectedDate] = useState<string | null>(() => defaultDateRef.current);
   const [selectedDateEnd, setSelectedDateEnd] = useState<string | null>(null);
 
@@ -64,7 +64,6 @@ export function useFilter(articles: Article[], isLoading: boolean, token?: strin
   const [filterLoadComplete, setFilterLoadComplete] = useState(false);
   const filterLoadCompleteRef = useRef(false);
   const filterLoadingRef = useRef(false);
-  const filterBootstrappedRef = useRef(false);
   const filterAbortRef = useRef(false);
   const filterArticleMapRef = useRef<Map<number, Article>>(new Map());
   const filterCursorSeenRef = useRef<Set<string>>(new Set());
@@ -106,8 +105,6 @@ export function useFilter(articles: Article[], isLoading: boolean, token?: strin
     selectedRange !== null &&
     selectedRange.start === defaultDateRef.current &&
     selectedRange.end === defaultDateRef.current;
-  const enableFilterPrefetch = false;
-
   const filterActive =
     selectedUnit !== null ||
     (selectedRange !== null &&
@@ -520,16 +517,11 @@ export function useFilter(articles: Article[], isLoading: boolean, token?: strin
       filterAbortRef.current = true;
       filterLoadingRef.current = false;
       setFilterLoading(false);
-      filterBootstrappedRef.current = false;
       return;
     }
     if (selectedDate === null) setSelectedDate(defaultDateRef.current);
     if (selectedDateEnd === null && selectedDate === null) setSelectedDateEnd(defaultDateRef.current);
-    if (!filterBootstrappedRef.current && enableFilterPrefetch) {
-      filterBootstrappedRef.current = true;
-      void loadAllFilterArticles(true);
-    }
-  }, [enableFilterPrefetch, filterVisible, loadAllFilterArticles, selectedDate, selectedDateEnd]);
+  }, [filterVisible, loadAllFilterArticles, selectedDate, selectedDateEnd]);
 
   return {
     // Sheet
@@ -546,16 +538,10 @@ export function useFilter(articles: Article[], isLoading: boolean, token?: strin
     recentUnits,
     unitExpanded,
     setUnitExpanded,
-    sortedUnits,
-    unitsWithoutSelected,
     visibleUnits,
     canToggleUnits,
 
     // Date
-    selectedDate,
-    selectedDateEnd,
-    setSelectedDate,
-    setSelectedDateEnd,
     resetDate,
     handleDateSelect,
     selectedRange,
@@ -570,22 +556,15 @@ export function useFilter(articles: Article[], isLoading: boolean, token?: strin
 
     // Derived
     filterActive,
-    hasActiveFilter: filterActive,
     clearAll,
     filterCountText,
 
     // Data
     filterBaseArticles,
     filteredArticles,
-    filterRemoteArticles,
     filterResultLoading,
     filterLoading,
     filterLoadComplete,
     totalCount,
-
-    // Loading
-    loadFilteredArticles,
-    loadAllFilterArticles,
-    enableFilterPrefetch,
   };
 }
