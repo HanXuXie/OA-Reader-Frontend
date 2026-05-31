@@ -25,7 +25,7 @@ export function formatDateLabelForDivider(dateKey: string): string {
 }
 
 function shiftDateKey(dateKey: string, offsetDays: number): string {
-  const base = new Date(`${dateKey}T00:00:00`);
+  const base = new Date(`${dateKey}T00:00:00Z`);
   base.setDate(base.getDate() + offsetDays);
   return base.toISOString().slice(0, 10);
 }
