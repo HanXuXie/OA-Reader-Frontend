@@ -57,6 +57,32 @@ export function useArticles(token?: string | null) {
       }
 
       const response = await fetchTodayArticles(token);
+
+      // NEW Fallback: today empty, auto-load latest data
+      if (response.articles.length === 0 && response.has_more && response.next_before_date && response.next_before_id) {
+        const fallback = await fetchArticlesPage(
+          response.next_before_date,
+          response.next_before_id,
+          token,
+          20
+        );
+        setArticles(fallback.articles);
+        setNextBeforeDate(fallback.next_before_date);
+        setNextBeforeId(fallback.next_before_id);
+        setHasMore(fallback.has_more);
+
+        await setPaginationState({
+          next_before_date: fallback.next_before_date,
+          next_before_id: fallback.next_before_id,
+          has_more: fallback.has_more,
+          updated_at: Date.now(),
+        });
+        // Cache fallback data under today's key for offline availability
+        await setCachedArticlesByDate(dateStr, fallback.articles);
+        return;
+      }
+
+      // Normal path
       setArticles(response.articles);
       setNextBeforeDate(response.next_before_date);
       setNextBeforeId(response.next_before_id);
