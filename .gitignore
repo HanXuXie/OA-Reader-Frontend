@@ -7,3 +7,12 @@ expo-env.d.ts
 # @end expo-cli
 
 dist/
+# dependencies / build outputs
+node_modules/
+.expo/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+release.keystore
